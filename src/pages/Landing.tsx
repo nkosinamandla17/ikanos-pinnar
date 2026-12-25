@@ -1,0 +1,109 @@
+import { useRef } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Box, FileText, KeyRound, MessageCircle, Ruler } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import hero from "@/assets/style/hero.jpg";
+import tower from "@/assets/style/tower.jpg";
+import room1 from "@/assets/style/room-1.jpg";
+import room2 from "@/assets/style/room-2.jpg";
+import room3 from "@/assets/style/room-3.jpg";
+import { usePortfolio } from "@/hooks/use-portfolio";
+import { money } from "@/lib/plan";
+import { KINDS } from "@/lib/tour";
+import { showArea } from "@/lib/units";
+
+const STEPS = [
+  [Box, "Look around in 3D", "Open any home and walk through every room from your phone or computer."],
+  [Ruler, "Check that your furniture fits", "Place full-size pieces, try finishes and measure between any two points."],
+  [FileText, "Apply online", "Send one short form. A person reads it and makes the decision."],
+  [KeyRound, "Sign and move in", "Your manager tracks each step, from background check to keys."],
+  [MessageCircle, "Get help while you live there", "Report repairs with a photo, see your rent and message your manager."],
+] as const;
+
+const title = "font-display text-[clamp(2.25rem,4.2vw,3.25rem)] leading-[1.08]";
+
+const Landing = () => {
+  const { listings, ready, live } = usePortfolio();
+  const track = useRef<HTMLUListElement>(null);
+  const slide = (way: number) => track.current?.scrollBy({ left: way * 340, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const facts = listings.length
+    ? [[String(listings.length), listings.length === 1 ? "home available now" : "homes available now"], [money(Math.min(...listings.map((u) => u.rent))), "lowest rent a month"], [showArea(Math.max(...listings.map((u) => u.sqft))), "in the largest"], [String(KINDS.length), "furniture pieces to try"]]
+    : [[String(KINDS.length), "furniture pieces to try"], ["3D", "tour of every home"]];
+
+  return (
+    <>
+      <section className="wrap">
+        <div className="relative overflow-hidden rounded-[2rem] bg-[#8d8f91]">
+          <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover object-[78%_50%]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/40 to-transparent" />
+          <div className="relative flex min-h-[34rem] flex-col items-start justify-center px-6 py-14 text-white sm:px-14">
+            <h1 className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[1.05]">Walk through your next home</h1>
+            <p className="mt-5 max-w-[38ch] text-lg">Homes to rent across Zimbabwe. Tour them in 3D, see if your furniture fits, apply, and manage rent and repairs in one place.</p>
+            <Button asChild className="mt-8 h-12 bg-white px-9 text-base text-black hover:bg-white/90"><a href="#homes">See homes</a></Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap grid gap-10 py-16 lg:grid-cols-2 lg:gap-20" aria-labelledby="about">
+        <div>
+          <h2 id="about" className={title}>For renters and managers</h2>
+          <p className="mt-5 max-w-[56ch] leading-relaxed">Renters can look around properly before they visit. Property managers get leases, applications, repairs, rent and messages together, instead of spread over spreadsheets and email.</p>
+          <Button asChild variant="outline" className="mt-6 h-11 px-6"><Link to={live ? "/login" : "/overview"}>{live ? "Manage your properties" : "Try the manager demo"}</Link></Button>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-10 self-center">
+          {facts.map(([value, label]) => <div key={label} className="flex flex-col-reverse"><dt className="text-muted-foreground">{label}</dt><dd className="font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-tight">{value}</dd></div>)}
+        </dl>
+      </section>
+
+      <section id="homes" className="wrap py-10" aria-labelledby="homes-title">
+        <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <div>
+            <h2 id="homes-title" className={title}>Homes to rent</h2>
+            <p className="mt-4 text-muted-foreground">Pictures show an example room. Open the tour to see the real room size.</p>
+          </div>
+          <div>
+            <ul ref={track} className="flex snap-x gap-5 overflow-x-auto pb-3" tabIndex={0} aria-label="Homes to rent">
+              {listings.map((u) => (
+                <li key={u.id} className="w-[min(20rem,80vw)] shrink-0 snap-start">
+                  <Link to={`/tour/${u.id}`} className="group block rounded-3xl">
+                    <img src={[room1, room1, room2, room3][Math.min(3, Math.floor(u.beds))]} alt="" loading="lazy" className="h-96 w-full rounded-3xl object-cover" />
+                    <h3 className="mt-4 text-xl font-semibold group-hover:underline group-hover:underline-offset-4">{u.name}</h3>
+                    <p>{money(u.rent)} a month</p>
+                    <p className="text-muted-foreground">{u.beds} bed, {u.baths} bath, {showArea(u.sqft)}. {u.address}</p>
+                  </Link>
+                </li>
+              ))}
+              {!listings.length && <li className="py-10 text-lg">{ready ? "No homes are available right now." : "Loading homes…"}</li>}
+            </ul>
+            {listings.length > 1 && (
+              <div className={`mt-4 flex justify-end gap-3 ${listings.length < 4 ? "lg:hidden" : ""}`}>
+                <Button variant="outline" className="h-11 w-11 rounded-full px-0" aria-label="Previous homes" onClick={() => slide(-1)}><ArrowLeft /></Button>
+                <Button className="h-11 w-11 rounded-full px-0" aria-label="More homes" onClick={() => slide(1)}><ArrowRight /></Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section id="how" className="wrap py-10" aria-labelledby="how-title">
+        <h2 id="how-title" className={title}>How it works</h2>
+        <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-20">
+          <div className="relative pr-8 sm:pr-14">
+            <img src={tower} alt="" loading="lazy" className="h-[26rem] w-full rounded-3xl object-cover lg:h-full lg:max-h-[38rem]" />
+            <Link to={listings[0] ? `/tour/${listings[0].id}` : "/planner"} className="absolute -top-5 right-0 grid h-32 w-32 place-items-center rounded-full bg-steel p-4 text-center font-semibold leading-tight text-white hover:bg-secondary">{listings[0] ? "Open a 3D tour" : "Plan a house"}</Link>
+          </div>
+          <ol>
+            {STEPS.map(([Icon, name, text]) => (
+              <li key={name} className="flex gap-5 border-b border-foreground/40 py-6 first:pt-0">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground"><Icon className="h-5 w-5" aria-hidden /></span>
+                <div><h3 className="text-xl font-semibold">{name}</h3><p className="mt-1 max-w-[46ch] text-muted-foreground">{text}</p></div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    </>
+  );
+};
+
+export default Landing;

@@ -1,0 +1,246 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens. Colours are HSL channels so Tailwind can add opacity. */
+@layer base {
+  :root {
+    color-scheme: light;
+
+    --background: 0 0% 96%;
+    --foreground: 0 0% 6%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 6%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 6%;
+
+    /* Black and white, with one blue-grey. White text is readable on it. */
+    --steel: 197 10% 41%;
+    --primary: 0 0% 7%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 0 0% 25%;
+
+    --secondary: 0 0% 7%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 91%;
+    --muted-foreground: 0 0% 33%;
+    --accent: 0 0% 90%;
+    --accent-foreground: 0 0% 6%;
+    --destructive: 0 74% 42%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 0 0% 80%;
+    --input: 0 0% 52%;
+    --ring: 0 0% 6%;
+    --radius: 0.75rem;
+
+    --gradient-primary: linear-gradient(135deg, hsl(0 0% 7%), hsl(0 0% 20%));
+    --gradient-hero: linear-gradient(135deg, hsl(0 0% 7%), hsl(0 0% 15%));
+    --gradient-subtle: linear-gradient(180deg, hsl(0 0% 98%), hsl(0 0% 95%));
+    --shadow-glow: 0 0 40px hsl(0 0% 0% / 0.2);
+    --shadow-card: 0 10px 30px -10px hsl(0 0% 0% / 0.15);
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 0 0% 6%;
+    --sidebar-primary: 0 0% 7%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 91%;
+    --sidebar-accent-foreground: 0 0% 6%;
+    --sidebar-border: 0 0% 80%;
+    --sidebar-ring: 0 0% 6%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-padding-top: 1rem;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[84rem] px-4 sm:px-8;
+  }
+
+  .wrap > *,
+  .grid > * {
+    min-width: 0;
+  }
+
+  .font-display {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+}
+
+/*
+ * Phones and tablets: what people use most sits at the bottom, where a thumb reaches.
+ * --tabs is the height of the tab bar, --dock the height of the page's own actions above it.
+ */
+@layer components {
+  .dock {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .actions {
+    @apply flex justify-end gap-2;
+  }
+
+  @media (max-width: 1023px) {
+    body {
+      --tabs: calc(3.75rem + env(safe-area-inset-bottom));
+      --dock: 0rem;
+    }
+
+    body:has(.dock) {
+      --dock: 4.25rem;
+    }
+
+    body:has(.dock-tall) {
+      --dock: 7.25rem;
+    }
+
+    .shell {
+      padding-bottom: calc(var(--tabs) + var(--dock));
+    }
+
+    .tabs {
+      @apply fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background;
+      height: var(--tabs);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .dock {
+      @apply fixed inset-x-0 z-30 flex-nowrap items-center border-t border-border bg-background px-4 py-2;
+      bottom: var(--tabs);
+    }
+
+    .dock > * {
+      @apply flex-1;
+    }
+
+    /* Controls for what's selected take the place of the page's usual actions */
+    body:has(.dock-first) .dock:not(.dock-first) {
+      display: none;
+    }
+
+    /* Dialogs rise from the bottom edge, with their buttons always in view */
+    .sheet[role="dialog"] {
+      @apply bottom-0 left-0 top-auto w-full max-w-none rounded-b-none rounded-t-3xl border-x-0 border-b-0;
+      max-height: 88svh;
+      transform: none;
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+      animation: sheet-up 0.22s ease-out;
+    }
+
+    .sheet .actions {
+      @apply sticky z-10 -mx-6 border-t border-border bg-background px-6 pt-3;
+      bottom: calc(-1rem - env(safe-area-inset-bottom));
+      margin-bottom: calc(-1rem - env(safe-area-inset-bottom));
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+
+    .sheet .actions > * {
+      @apply flex-1;
+    }
+
+    /* Messages, with their Undo buttons, sit just above the actions */
+    [data-sonner-toaster][data-y-position="bottom"] {
+      bottom: calc(var(--tabs) + var(--dock) + 0.5rem) !important;
+    }
+
+    [data-sonner-toast] [data-button] {
+      min-height: 2.75rem;
+      padding-inline: 1rem;
+    }
+
+    /* A handle big enough to hold. Swiping up or down over a slider still scrolls the page. */
+    input[type="range"] {
+      height: 3rem;
+      appearance: none;
+      background: linear-gradient(hsl(var(--input)), hsl(var(--input))) center / 100% 4px no-repeat;
+      touch-action: pan-y;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      height: 1.75rem;
+      width: 1.75rem;
+      border-radius: 50%;
+      background: hsl(var(--primary));
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      height: 1.75rem;
+      width: 1.75rem;
+      border: 0;
+      border-radius: 50%;
+      background: hsl(var(--primary));
+    }
+  }
+
+  /* While the on-screen keyboard is up, the space goes to what's being typed */
+  @media (max-width: 1023px) and (pointer: coarse) {
+    body:has(textarea:focus, input:focus:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])) {
+      --tabs: 0rem;
+      --dock: 0rem;
+    }
+
+    body:has(textarea:focus, input:focus:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])) :is(.tabs, .dock) {
+      display: none;
+    }
+  }
+
+  /* A phone on its side is short, so controls for what's selected take the tab bar's place, in one row */
+  @media (max-width: 1023px) and (max-height: 500px) {
+    body:has(.dock-first) {
+      --tabs: env(safe-area-inset-bottom);
+      --dock: 4.25rem;
+    }
+
+    body:has(.dock-first) .tabs {
+      display: none;
+    }
+
+    .dock-tall {
+      flex-direction: row !important;
+      align-items: center !important;
+    }
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[role="dialog"] {
+    animation: none !important;
+  }
+}

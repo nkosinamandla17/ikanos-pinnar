@@ -1,0 +1,78 @@
+import { addDays, addMonths, monthOf, today } from "@/lib/dates";
+import { withRent, type Lease, type Portfolio, type RoomKind, type Ticket, type Unit } from "@/lib/property";
+import { toFeet, toSquareFeet } from "@/lib/units";
+
+const unit = (id: string, name: string, address: string, beds: number, baths: number, area: number, rent: number, w: number, d: number, more: [RoomKind, number, number][]): Unit =>
+  ({ id, name, address, beds, baths, sqft: toSquareFeet(area), rent, room: { w: toFeet(w), d: toFeet(d), h: toFeet(2.75), more: more.map(([kind, x, y]) => ({ kind, w: toFeet(x), d: toFeet(y) })) }, listed: true });
+
+/** Example portfolio, dated around the day it is created. Every person and address is made up. */
+export const samplePortfolio = (day = today()): Portfolio => {
+  const first = `${monthOf(day)}-01`;
+  const lease = (id: string, unitId: string, tenant: string, startedMonths: number, endsMonths: number, rent: number): Lease => ({
+    id, unitId, tenant, email: `${tenant.split(" ")[0].toLowerCase()}@example.com`, offer: null,
+    terms: [{ start: addMonths(first, -startedMonths), end: addDays(addMonths(first, endsMonths), -1), rent }],
+  });
+  const ticket = (id: string, unitId: string, title: string, daysAgo: number, rest: Partial<Ticket>): Ticket => ({
+    id, unitId, title, category: "general", priority: "normal", status: "new", source: "tenant", created: addDays(day, -daysAgo),
+    vendor: "", visit: null, closed: null, cost: 0, photo: null, ...rest,
+  });
+  const base: Portfolio = {
+    units: [
+      unit("u1", "Msasa 101", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 480, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
+      unit("u2", "Msasa 102", "12 Msasa Avenue, Avondale, Harare", 2, 1, 80, 680, 5.5, 4.6, [["bedroom", 4, 3.6], ["bedroom", 3.3, 3.1], ["bathroom", 2.4, 2.6]]),
+      unit("u3", "Msasa 201", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 490, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
+      unit("u4", "Msasa 202", "12 Msasa Avenue, Avondale, Harare", 2, 2, 85, 750, 5.8, 4.9, [["bedroom", 4.2, 3.8], ["bedroom", 3.4, 3.2], ["bathroom", 2.6, 2.6], ["bathroom", 2, 2.4]]),
+      unit("u5", "Jacaranda 3A", "80 Jacaranda Road, Borrowdale, Harare", 2, 2, 91, 850, 6.1, 4.9, [["bedroom", 4.4, 3.9], ["bedroom", 3.5, 3.4], ["bathroom", 2.7, 2.7], ["bathroom", 2.1, 2.4]]),
+      unit("u6", "Jacaranda 3B", "80 Jacaranda Road, Borrowdale, Harare", 3, 2, 115, 1100, 6.7, 5.5, [["kitchen", 4.2, 3.8], ["bedroom", 4.6, 4], ["bedroom", 3.6, 3.4], ["bedroom", 3.3, 3.2], ["bathroom", 2.8, 2.8], ["bathroom", 2.1, 2.4]]),
+      unit("u7", "Jacaranda 4A", "80 Jacaranda Road, Borrowdale, Harare", 1, 1, 65, 600, 5.2, 4.6, [["bedroom", 4, 3.6], ["bathroom", 2.4, 2.5]]),
+      unit("u8", "Mukwa House", "5 Mukwa Lane, Hillside, Bulawayo", 3, 2, 136, 900, 7.3, 5.5, [["kitchen", 4.6, 4], ["bedroom", 5, 4.4], ["bedroom", 4, 3.6], ["bedroom", 3.6, 3.5], ["bathroom", 3.2, 3], ["bathroom", 2.4, 2.6]]),
+    ],
+    leases: [
+      lease("l1", "u1", "Rudo Chikafu", 31, 2, 450),
+      lease("l2", "u2", "Tendai Mhaka", 10, 2, 700),
+      lease("l3", "u3", "Nomsa Dube", 7, 5, 490),
+      lease("l5", "u5", "Farai Gumbo", 21, 3, 810),
+      lease("l6", "u6", "Thandiwe Ncube", 4, 8, 1100),
+      lease("l8", "u8", "Blessing Marufu", 28, 8, 870),
+    ],
+    payments: [],
+    tickets: [
+      ticket("t1", "u2", "Kitchen tap is leaking under the sink", 2, { category: "plumbing", priority: "high" }),
+      ticket("t2", "u2", "Bathroom drain is slow", 48, { category: "plumbing", status: "done", vendor: "Brightwater Plumbing", closed: addDays(day, -44), cost: 45 }),
+      ticket("t3", "u2", "Shower pipe leaking into hall", 130, { category: "plumbing", priority: "high", status: "done", vendor: "Brightwater Plumbing", closed: addDays(day, -128), cost: 120 }),
+      ticket("t4", "u6", "Hall light flickers", 6, { category: "electrical", status: "scheduled", vendor: "Northside Electric", visit: addDays(day, 3) }),
+      ticket("t5", "u5", "Dishwasher won't drain", 75, { category: "appliance", status: "done", vendor: "Fixwell Appliances", closed: addDays(day, -70), cost: 70 }),
+      ticket("t6", "u8", "Repaint front door", 20, { status: "done", source: "manager", vendor: "In-house", closed: addDays(day, -15), cost: 40 }),
+    ],
+    applications: [
+      { id: "a1", unitId: "u4", name: "Tatenda Sibanda", email: "tatenda@example.com", income: 2500, credit: 742, late: 0, created: addDays(day, -3), status: "new", done: [], signature: null },
+      { id: "a2", unitId: "u4", name: "Chipo Nyathi", email: "chipo@example.com", income: 1720, credit: 668, late: 1, created: addDays(day, -1), status: "new", done: [], signature: null },
+      { id: "a3", unitId: "u7", name: "Kudzai Banda", email: "kudzai@example.com", income: 1930, credit: 715, late: 0, created: addDays(day, -8), status: "approved", done: ["background", "insurance"], signature: null },
+    ],
+    sensors: [
+      { id: "s1", unitId: "u5", device: "Geyser", metric: "Power draw", suffix: "kWh a day", category: "heating", readings: [11.2, 11.6, 10.9, 11.4, 11.1, 11.8, 11.3, 11.5, 11.0, 11.4, 11.7, 14.9, 16.2, 17.4] },
+      { id: "s2", unitId: "u8", device: "Water meter", metric: "Overnight flow", suffix: "litres", category: "plumbing", readings: [7.2, 7.9, 7.6, 8.3, 6.8, 7.6, 7.9, 7.2, 7.6, 8.3, 7.9, 7.6, 7.2, 7.9] },
+      { id: "s3", unitId: "u6", device: "Refrigerator", metric: "Temperature", suffix: "°C", category: "appliance", readings: [2.8, 3.0, 2.7, 2.9, 2.8, 3.1, 2.8, 2.9, 2.8, 2.9, 3.0, 2.8, 2.9, 2.9] },
+    ],
+    messages: [
+      { id: "m1", leaseId: "l6", sender: "manager", body: "Hi Thandiwe, an electrician is booked for the hall light. Will someone be home?", sent: `${addDays(day, -4)}T10:00:00` },
+      { id: "m2", leaseId: "l6", sender: "tenant", body: "Yes, I work from home that day. Could they call when they are close?", sent: `${addDays(day, -3)}T18:20:00` },
+    ],
+    expenses: Array.from({ length: 6 }, (_, i) => addMonths(first, -i)).flatMap((date, i) => [
+      { id: `e-ins-${i}`, date, label: "Insurance", amount: 180 },
+      { id: `e-tax-${i}`, date, label: "Council rates and water", amount: 520 },
+      { id: `e-util-${i}`, date, label: "Security and borehole", amount: [240, 225, 215, 230, 220, 235][i] },
+    ]),
+  };
+  // Pay past rent. Tendai is often late and still owes this month.
+  const filled = withRent(base, day);
+  return {
+    ...filled,
+    payments: filled.payments.map((x) => {
+      const thisMonth = monthOf(x.due) === monthOf(day);
+      if (x.leaseId === "l2" && thisMonth) return x;
+      const paid = addDays(x.due, x.leaseId === "l2" && Number(x.due.slice(5, 7)) % 2 ? 9 : 1);
+      return paid > day ? x : { ...x, paidOn: paid };
+    }),
+  };
+};

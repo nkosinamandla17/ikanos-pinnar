@@ -1,0 +1,8 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), xr-spatial-tracking=(self), microphone=(), geolocation=()
+
+/3d/*
+  Cache-Control: public, max-age=604800

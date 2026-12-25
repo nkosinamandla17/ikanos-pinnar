@@ -18,7 +18,12 @@ export default {
 			}
 		},
 		extend: {
+			fontFamily: {
+				sans: ['"Radio Canada"', 'system-ui', 'sans-serif'],
+				display: ['"Radio Canada"', 'system-ui', 'sans-serif']
+			},
 			colors: {
+				steel: 'hsl(var(--steel))',
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',

@@ -1,0 +1,7 @@
+node_modules
+dist
+*.zip
+supabase
+.env*
+bun.lockb
+README.md
