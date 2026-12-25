@@ -28,11 +28,14 @@ const Overview = () => {
     ...data.sensors.filter((s) => checkSensor(s).alert).map((s) => ({ tone: "warn" as Tone, tag: "Sensor", text: `${unitName(s.unitId)}: ${s.device.toLowerCase()} readings are unusual`, to: "/maintenance" })),
     ...overdue.map((p) => { const l = data.leases.find((x) => x.id === p.leaseId); return { tone: "bad" as Tone, tag: "Overdue", text: `${l?.tenant ?? "Tenant"} owes ${money(p.amount)} from ${showDate(p.due)}${p.reportedOn ? ", and says it is paid" : ""}`, to: "/payments" }; }),
     ...unanswered(data).map((l) => ({ tone: "warn" as Tone, tag: "Message", text: `${l.tenant} is waiting for a reply`, to: "/messages" })),
+    ...data.purchases.filter((p) => p.status === "new").map((p) => ({ tone: "warn" as Tone, tag: "Offer", text: `${p.name} offers ${money(p.amount)} for ${data.sales.find((s) => s.id === p.saleId)?.name ?? "a property"}`, to: "/sales" })),
+    ...data.accounts.filter((a) => a.status === "requested").map((a) => ({ tone: "neutral" as Tone, tag: "Account", text: `${a.client} asked for an account`, to: "/funds" })),
+    ...data.entries.filter((e) => e.status === "reported" || e.status === "approved").map((e) => ({ tone: "warn" as Tone, tag: "Client funds", text: `${data.accounts.find((a) => a.id === e.accountId)?.client ?? "A client"} ${e.status === "reported" ? "sent" : "approved"} ${money(e.amount)}${e.status === "approved" ? ` for ${e.label.toLowerCase()}` : ""}`, to: "/funds" })),
     ...data.applications.filter((a) => a.status === "new").map((a) => ({ tone: "neutral" as Tone, tag: "Application", text: `${a.name} applied for ${unitName(a.unitId)}`, to: "/applications" })),
     ...leases.filter((l) => leaseEnd(l) <= addDays(day, 90) && l.offer?.status !== "sent").map((l) => ({ tone: "neutral" as Tone, tag: "Renewal", text: `${l.tenant}'s lease ends ${showDate(leaseEnd(l))}. No offer sent.`, to: "/units" })),
   ];
 
-  if (!data.units.length) {
+  if (!data.units.length && !todo.length) {
     return <PageHead title="Add your first unit" action={<Button asChild size="lg"><Link to="/units">Go to units</Link></Button>}>Once a unit is in, you can advertise it with a 3D tour, take applications and track its rent and repairs.</PageHead>;
   }
 

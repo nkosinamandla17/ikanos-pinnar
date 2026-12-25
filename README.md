@@ -1,6 +1,6 @@
 # Ikanós Pinnâh
 
-Homes to rent with 3D and AR tours, and property management behind them: units, leases, applications, repairs, rent, messages, a tenant page and a house planner.
+Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: units, leases, applications, repairs, rent, messages, sales, client funds, a tenant page and a house planner.
 
 Run `npm install`, then `npm run dev`, and open http://localhost:8080.
 
@@ -11,10 +11,17 @@ Without a database connected, the app runs as a **demo**: made-up data, no login
 ### 1. Database and logins (Supabase)
 
 1. Create an account and a new project at https://supabase.com. Pick the region nearest your tenants.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, and last `supabase/realtime.sql`. The app needs the first two. The third makes changes show at once, instead of within 20 seconds.
 3. Under **Authentication**, keep **Confirm email** switched on. Tenants are matched to their home by confirmed email, so turning it off would let anyone claim a home.
 4. Copy `.env.example` to `.env.local`. Fill in the project URL and the **publishable** (anon) key from the project's API settings. Never use the secret or service_role key.
 5. Restart `npm run dev`, create your account, and add your first unit.
+6. Add yourself as staff, so you can sell property and keep client accounts. In the SQL Editor, run this with your own email:
+
+   ```sql
+   insert into private.staff select id from auth.users where email = 'you@example.com';
+   ```
+
+   Add only people you trust with client money. Nobody can make themselves staff by signing up.
 
 ### 2. Website (Vercel)
 
@@ -31,13 +38,21 @@ The demo is at https://ikainos-pinnar.vercel.app, in the Vercel project `ikainos
 - Free Supabase projects pause after about a week without use, and don't include backups.
 - You will hold people's income and credit details. Publish a privacy notice and check the rules that apply to you, including Zimbabwe's Cyber and Data Protection Act.
 
+### 4. Before holding client money
+
+- The app records money. It doesn't receive, store or send any. The money has to sit in a real bank account.
+- Holding other people's money is regulated. Ask a Zimbabwean lawyer and the Estate Agents Council about registration, a separate trust account and audits before you accept any.
+- Compare the "held for clients" total on the Client funds page with the trust account's bank statement regularly.
+
 ## Who can see what
 
 - **Managers** can read and change only what they own.
 - **Tenants** see their own home, rent, repairs and messages. They can say they have paid, but only the manager can record it.
-- **Visitors** see advertised empty homes and can apply.
+- **Staff** share property for sale, offers and client accounts. They can ask to spend a client's money, but not approve it.
+- **Clients** see their own accounts and offers. Only they can approve spending. Payments can't be more than the money held, and lines can't be edited or deleted.
+- **Visitors** see advertised homes and property for sale, and can apply or make an offer.
 
-The database enforces this, not just the pages. See the top of `supabase/schema.sql`.
+The database enforces this, not just the pages. See the top of `supabase/schema.sql` and `supabase/sales-and-accounts.sql`.
 
 ## Where things are
 
@@ -46,12 +61,15 @@ The database enforces this, not just the pages. See the top of `supabase/schema.
 - `src/lib/rooms.ts`: which rooms a home has, and the furniture each one opens with
 - `src/lib/tour.ts` and `src/tour/`: furniture, collisions, share links, the 3D room and AR
 - `src/data/seed.ts`: the demo's made-up data
-- `src/data/providers.ts`: the real Zimbabwean builders, suppliers and agents. Recheck the details now and then, and update `PROVIDERS_CHECKED`
+- `src/data/providers.ts`: the real Zimbabwean builders, suppliers, agents and lawyers. Recheck the details now and then, and update `PROVIDERS_CHECKED`
+- `src/data/papers.ts`: the checklists for buying and building. Laws are changing, so recheck them often and update `PAPERS_CHECKED`
+- `src/data/news.ts`: the news and videos the site starts with. Staff add more on the News page by pasting a link from YouTube or X
+- `src/lib/sales.ts`: property checks, buying steps and client balances
 - `src/lib/plan.ts`: house planner build costs in US dollars per square metre
 
 ## Not included yet
 
-Card payments, emailed notices, legally binding e-signatures and real sensors. Scores and the assistant use written rules, not trained models. House planner projects are saved in the browser, not in the account. Tracked AR needs an Android phone with Chrome.
+Card payments, bank transfers, emailed notices, photos of property for sale, legally binding e-signatures and real sensors. Scores and the assistant use written rules, not trained models. House planner projects are saved in the browser, not in the account. Tracked AR needs an Android phone with Chrome.
 
 ---
 

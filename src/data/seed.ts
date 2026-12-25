@@ -1,5 +1,6 @@
 import { addDays, addMonths, monthOf, today } from "@/lib/dates";
 import { withRent, type Lease, type Portfolio, type RoomKind, type Ticket, type Unit } from "@/lib/property";
+import type { CheckId, Checks, Entry, Sale } from "@/lib/sales";
 import { toFeet, toSquareFeet } from "@/lib/units";
 
 const unit = (id: string, name: string, address: string, beds: number, baths: number, area: number, rent: number, w: number, d: number, more: [RoomKind, number, number][]): Unit =>
@@ -16,6 +17,13 @@ export const samplePortfolio = (day = today()): Portfolio => {
     id, unitId, title, category: "general", priority: "normal", status: "new", source: "tenant", created: addDays(day, -daysAgo),
     vendor: "", visit: null, closed: null, cost: 0, photo: null, ...rest,
   });
+  const checked = (daysAgo: number, ...ids: CheckId[]): Checks => Object.fromEntries(ids.map((id) => [id, { on: addDays(day, -daysAgo) }]));
+  const house = (id: string, name: string, address: string, price: number, beds: number, baths: number, area: number, land: number, tenure: Sale["tenure"], about: string, checks: Checks): Sale =>
+    ({ id, kind: "house", name, address, price, beds, baths, area, land, tenure, about, checks, status: "available", listed: true });
+  const stand = (id: string, name: string, address: string, price: number, land: number, tenure: Sale["tenure"], about: string, checks: Checks): Sale =>
+    ({ ...house(id, name, address, price, 0, 0, 0, land, tenure, about, checks), kind: "stand" });
+  const entry = (id: string, accountId: string, kind: Entry["kind"], daysAgo: number, amount: number, label: string, detail: string, status: Entry["status"]): Entry =>
+    ({ id, accountId, kind, label, detail, amount, date: addDays(day, -daysAgo), status, settled: status === "confirmed" || status === "paid" ? addDays(day, 1 - daysAgo) : null, photo: null });
   const base: Portfolio = {
     units: [
       unit("u1", "Msasa 101", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 480, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
@@ -58,6 +66,39 @@ export const samplePortfolio = (day = today()): Portfolio => {
       { id: "m1", leaseId: "l6", sender: "manager", body: "Hi Thandiwe, an electrician is booked for the hall light. Will someone be home?", sent: `${addDays(day, -4)}T10:00:00` },
       { id: "m2", leaseId: "l6", sender: "tenant", body: "Yes, I work from home that day. Could they call when they are close?", sent: `${addDays(day, -3)}T18:20:00` },
     ],
+    sales: [
+      house("h1", "Musasa family house", "Mount Pleasant, Harare", 185000, 4, 3, 260, 2000, "title", "Single-storey brick house with a borehole, a double garage and a mature garden. The kitchen was refitted two years ago.", checked(12, "owner", "seller", "council", "plans", "rates", "visit")),
+      house("h2", "Flame Lily cottage", "Hillside, Bulawayo", 78000, 3, 2, 140, 1100, "title", "Three-bedroom house on a corner stand, close to schools. The back room was added later and its plans are still being traced.", checked(20, "owner", "seller", "council", "rates", "visit")),
+      house("h3", "Baobab Court 6", "Avondale, Harare", 92000, 2, 2, 96, 0, "sectional", "First-floor flat with parking, solar backup and shared borehole water.", checked(30, "owner", "seller", "council", "plans", "rates", "visit")),
+      stand("s1", "Mopane Ridge, 800 m² stand", "Ruwa", 24000, 800, "title", "Fully serviced corner stand with tarred roads, water and sewer at the boundary.", checked(9, "owner", "seller", "council", "services", "rates", "visit")),
+      stand("s2", "Aloe Park, 300 m² stand", "Mkoba, Gweru", 9500, 300, "cession", "Medium-density stand with water and sewer. Held by council cession, so there is no title deed yet.", checked(25, "owner", "seller", "council", "services", "rates", "visit")),
+      stand("s3", "Kopje View, 2000 m² stand", "Chikanga, Mutare", 21000, 2000, "title", "Sloping stand with a view over the valley.", checked(5, "owner", "seller")),
+    ],
+    purchases: [
+      { id: "p1", saleId: "s1", name: "Tariro Moyo", email: "tariro@example.com", phone: "+44 0000 000000", amount: 23000, funding: "cash", message: "I live in Leeds. Can my sister visit the stand on Saturday?", created: addDays(day, -2), status: "new", done: [] },
+    ],
+    accounts: [
+      { id: "c1", client: "Tariro Moyo", email: "tariro@example.com", country: "United Kingdom", purpose: "build", title: "Three-bedroom house", place: "Ruwa", budget: 48000, stage: 2, status: "open", created: addDays(day, -150) },
+      { id: "c2", client: "Sipho Khumalo", email: "sipho@example.com", country: "South Africa", purpose: "manage", title: "Mukwa House", place: "Hillside, Bulawayo", budget: 0, stage: 0, status: "open", created: addDays(day, -300) },
+      { id: "c3", client: "Ruvimbo Chari", email: "ruvimbo@example.com", country: "Australia", purpose: "build", title: "Two-bedroom cottage", place: "Marondera", budget: 25000, stage: 0, status: "requested", created: addDays(day, -1) },
+      { id: "c4", client: "Nyasha Mapfumo", email: "nyasha@example.com", country: "Canada", purpose: "transfer", title: "Family home (inheritance)", place: "Mabelreign, Harare", budget: 0, stage: 2, status: "open", created: addDays(day, -70) },
+    ],
+    entries: [
+      entry("n1", "c1", "in", 140, 12000, "Deposit", "Bank transfer", "confirmed"),
+      entry("n2", "c1", "out", 128, 1450, "Plans and council fees", "Architect and council", "paid"),
+      entry("n3", "c1", "out", 95, 6800, "Foundation and slab", "Building contractor", "paid"),
+      entry("n4", "c1", "in", 60, 10000, "Deposit", "Bank transfer", "confirmed"),
+      entry("n5", "c1", "out", 41, 4275.5, "Bricks and cement", "Building supplier", "paid"),
+      entry("n6", "c1", "out", 6, 3900, "Bricklayers, to window height", "Building contractor", "approved"),
+      entry("n7", "c1", "out", 2, 2350, "Roof trusses, deposit", "Truss supplier", "requested"),
+      entry("n8", "c1", "in", 1, 5000, "Deposit", "Bank transfer", "reported"),
+      entry("n9", "c2", "in", 24, 870, "Rent collected", "This month's rent", "confirmed"),
+      entry("n10", "c2", "out", 18, 87, "Management fee", "10% of rent", "paid"),
+      entry("n11", "c2", "out", 3, 140, "Service the borehole pump", "Pump technician", "requested"),
+      entry("n12", "c4", "in", 60, 1800, "Deposit for fees", "Bank transfer", "confirmed"),
+      entry("n13", "c4", "out", 4, 320, "Rates owed to the council", "City council", "requested"),
+    ],
+    posts: [],
     expenses: Array.from({ length: 6 }, (_, i) => addMonths(first, -i)).flatMap((date, i) => [
       { id: `e-ins-${i}`, date, label: "Insurance", amount: 180 },
       { id: `e-tax-${i}`, date, label: "Council rates and water", amount: 520 },

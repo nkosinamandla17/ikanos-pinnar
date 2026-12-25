@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CircleUser, DraftingCompass, Ellipsis, FileCheck2, HardHat, House, KeyRound, LayoutDashboard, MessageSquare, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { CircleUser, DraftingCompass, Ellipsis, FileCheck2, FileText, HardHat, House, KeyRound, Landmark, LayoutDashboard, MapPinHouse, MessageSquare, Newspaper, PiggyBank, Scale, Tag, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,23 +8,25 @@ import { Modal } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { supabase } from "@/lib/supabase";
 
-const PUBLIC = [["/#homes", "Homes"], ["/#how", "How it works"], ["/planner", "House planner"], ["/directory", "Builders and agents"]];
+const PUBLIC = [["/buy", "Buy"], ["/#homes", "Rent"], ["/papers", "Papers"], ["/lawyers", "Lawyers"], ["/planner", "House planner"], ["/directory", "Builders and agents"], ["/news", "News"]];
 const MANAGER = [["/overview", "Overview"], ["/units", "Units"], ["/applications", "Applications"], ["/maintenance", "Maintenance"], ["/payments", "Payments"], ["/messages", "Messages"]];
+const STAFF = [["/sales", "Sales"], ["/funds", "Client funds"]];
 const ICONS: Record<string, LucideIcon> = {
   "/#homes": House, "/planner": DraftingCompass, "/directory": HardHat, "/login": CircleUser, "/overview": LayoutDashboard, "/units": KeyRound,
-  "/applications": FileCheck2, "/maintenance": Wrench, "/payments": Wallet, "/messages": MessageSquare, "/tenant": CircleUser,
+  "/applications": FileCheck2, "/maintenance": Wrench, "/payments": Wallet, "/messages": MessageSquare, "/tenant": CircleUser, "/buy": MapPinHouse, "/papers": FileText, "/news": Newspaper, "/lawyers": Scale, "/sales": Tag, "/funds": Landmark, "/account": PiggyBank,
 };
 const tab = "flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-medium -outline-offset-2 text-muted-foreground aria-[current]:font-bold aria-[current]:text-foreground aria-[current]:shadow-[inset_0_3px_0_hsl(var(--foreground))]";
-const item = "flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-[15px] hover:bg-foreground/5 aria-[current=page]:font-semibold aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8";
+const item = "flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-[15px] xl:px-3 hover:bg-foreground/5 aria-[current=page]:font-semibold aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8";
 
 const Navigation = ({ app }: { app: boolean }) => {
-  const { live, user, data, home } = usePortfolio();
+  const { live, user, staff, data, home } = usePortfolio();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   // A signed-in tenant with nothing to manage doesn't need the manager's pages
-  const tenantOnly = live && home.leases.length > 0 && !data.units.length;
-  const links = !app ? PUBLIC : [...(tenantOnly ? [] : MANAGER), ...(!live || home.leases.length ? [["/tenant", live ? "My home" : "Tenant view"]] : [])];
+  const tenantOnly = live && !staff && !data.units.length && home.leases.length > 0;
+  const clientOnly = live && !staff && !data.units.length && !tenantOnly && home.accounts.length + home.purchases.length > 0;
+  const links = !app ? PUBLIC : [...(tenantOnly || clientOnly ? [] : MANAGER), ...(staff ? STAFF : []), ...(!live || home.leases.length ? [["/tenant", live ? "My home" : "Tenant view"]] : []), ["/account", live ? "My account" : "Client view"]];
 
   const signOut = async () => {
     // This device only; other devices stay signed in
@@ -33,13 +35,14 @@ const Navigation = ({ app }: { app: boolean }) => {
     navigate("/");
   };
 
-  const account = !live ? ["/overview", "Demo"] : user ? [tenantOnly ? "/tenant" : "/overview", "Account"] : ["/login", "Sign in"];
+  const account = !live ? ["/overview", "Demo"] : user ? [tenantOnly ? "/tenant" : clientOnly ? "/account" : "/overview", "Account"] : ["/login", "Sign in"];
   // Five tabs at most, so each stays wide enough for a thumb. The rest go under More.
-  const tabList = !app ? [["/#homes", "Homes"], ["/planner", "Planner"], ["/directory", "Builders"], account]
-    : tenantOnly ? [["/tenant", "My home"], ["/#homes", "Homes"], ["/planner", "Planner"]]
+  const tabList = !app ? [["/buy", "Buy"], ["/#homes", "Rent"], ["/papers", "Papers"], account]
+    : tenantOnly ? [["/tenant", "My home"], ["/account", "My account"], ["/buy", "Buy"]]
+      : clientOnly ? [["/account", "My account"], ["/buy", "Buy"], ["/papers", "Papers"], ["/lawyers", "Lawyers"]]
       : [["/overview", "Overview"], ["/units", "Units"], ["/maintenance", "Repairs"], ["/payments", "Payments"]];
-  const more = !app ? [] : [...links.filter(([to]) => !tabList.some(([tab]) => tab === to)), ...PUBLIC.filter(([to]) => to !== "/#how" && !tabList.some(([tab]) => tab === to))];
-  const isHere = (to: string) => (to === "/#homes" ? pathname === "/" || pathname.startsWith("/tour/") : pathname === to);
+  const more = [...links.filter(([to]) => !tabList.some(([tab]) => tab === to)), ...(app ? PUBLIC : []).filter(([to]) => !tabList.some(([tab]) => tab === to))];
+  const isHere = (to: string) => (to === "/#homes" ? pathname === "/" || pathname.startsWith("/tour/") : pathname === to || pathname.startsWith(`${to}/`));
 
   return (
     <>
@@ -49,7 +52,7 @@ const Navigation = ({ app }: { app: boolean }) => {
             <LogoTile className="h-12 w-12 shrink-0" />
             <span className="leading-tight"><span className="block text-lg font-bold">Ikanós Pinnâh</span><span className="block text-xs text-muted-foreground">Homes and property management</span></span>
           </Link>
-          <ul className="hidden items-center lg:flex">
+          <ul className="hidden flex-wrap items-center justify-end lg:flex">
             {links.map(([to, label]) => (
               <li key={to}>{to.includes("#") ? <Link to={to} className={item}>{label}</Link> : <NavLink to={to} end className={item}>{label}</NavLink>}</li>
             ))}

@@ -1,8 +1,8 @@
 import type { Portfolio } from "@/lib/property";
 
 type Row = Record<string, unknown>;
-export const LISTS = ["units", "leases", "payments", "tickets", "applications", "sensors", "expenses", "messages"] as const satisfies (keyof Portfolio)[];
-export const EMPTY: Portfolio = { units: [], leases: [], payments: [], tickets: [], applications: [], sensors: [], expenses: [], messages: [] };
+export const LISTS = ["units", "leases", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts"] as const satisfies (keyof Portfolio)[];
+export const EMPTY: Portfolio = { units: [], leases: [], payments: [], tickets: [], applications: [], sensors: [], expenses: [], messages: [], sales: [], purchases: [], accounts: [], entries: [], posts: [] };
 
 const rename = (row: Row, name: (k: string) => string): Row => Object.fromEntries(Object.entries(row).map(([k, v]) => [name(k), v]));
 

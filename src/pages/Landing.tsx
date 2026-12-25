@@ -1,12 +1,13 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Box, FileText, KeyRound, MessageCircle, Ruler } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, FileText, HandCoins, KeyRound, MessageCircle, Ruler, Scale, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/style/hero.jpg";
 import tower from "@/assets/style/tower.jpg";
 import room1 from "@/assets/style/room-1.jpg";
 import room2 from "@/assets/style/room-2.jpg";
 import room3 from "@/assets/style/room-3.jpg";
+import { PostCard } from "@/components/PostCard";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { money } from "@/lib/plan";
 import { KINDS } from "@/lib/tour";
@@ -20,10 +21,17 @@ const STEPS = [
   [MessageCircle, "Get help while you live there", "Report repairs with a photo, see your rent and message your manager."],
 ] as const;
 
+const SERVICES = [
+  [ShieldCheck, "Buy a house or a verified stand", "See which ownership and council checks are done, then make an offer.", "/buy", "See property for sale"],
+  [FileText, "Know which papers you need", "Checklists for buying, building, checking a stand and changing ownership, with where to get each paper.", "/papers", "Open the checklists"],
+  [Scale, "Speak to a property lawyer", "Prepare your question, then contact a Zimbabwean firm directly.", "/lawyers", "Find a lawyer"],
+  [HandCoins, "Build while you're abroad", "See the money held for your project, approve each payment and follow the work.", "/account", "See how accounts work"],
+] as const;
+
 const title = "font-display text-[clamp(2.25rem,4.2vw,3.25rem)] leading-[1.08]";
 
 const Landing = () => {
-  const { listings, ready, live } = usePortfolio();
+  const { listings, posts, ready, live } = usePortfolio();
   const track = useRef<HTMLUListElement>(null);
   const slide = (way: number) => track.current?.scrollBy({ left: way * 340, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const facts = listings.length
@@ -37,11 +45,26 @@ const Landing = () => {
           <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover object-[78%_50%]" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/40 to-transparent" />
           <div className="relative flex min-h-[34rem] flex-col items-start justify-center px-6 py-14 text-white sm:px-14">
-            <h1 className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[1.05]">Walk through your next home</h1>
-            <p className="mt-5 max-w-[38ch] text-lg">Homes to rent across Zimbabwe. Tour them in 3D, see if your furniture fits, apply, and manage rent and repairs in one place.</p>
-            <Button asChild className="mt-8 h-12 bg-white px-9 text-base text-black hover:bg-white/90"><a href="#homes">See homes</a></Button>
+            <h1 className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[1.05]">Find, buy or build your home in Zimbabwe</h1>
+            <p className="mt-5 max-w-[38ch] text-lg">Rent or buy, check the papers, speak to a lawyer, and follow your build from anywhere in the world.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button asChild className="h-12 bg-white px-8 text-base text-black hover:bg-white/90"><Link to="/buy">Buy</Link></Button>
+              <Button asChild className="h-12 bg-white px-8 text-base text-black hover:bg-white/90"><a href="#homes">Rent</a></Button>
+            </div>
           </div>
         </div>
+      </section>
+
+      <section className="wrap pt-16" aria-labelledby="services">
+        <h2 id="services" className={title}>What you can do here</h2>
+        <ul className="mt-8 grid gap-x-12 sm:grid-cols-2">
+          {SERVICES.map(([Icon, name, text, to, action]) => (
+            <li key={to} className="flex gap-5 border-t border-foreground/40 py-6">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground"><Icon className="h-5 w-5" aria-hidden /></span>
+              <div><h3 className="text-xl font-semibold">{name}</h3><p className="mt-1 max-w-[46ch] text-muted-foreground">{text}</p><Link to={to} className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">{action}<ArrowRight className="h-4 w-4" aria-hidden /></Link></div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="wrap grid gap-10 py-16 lg:grid-cols-2 lg:gap-20" aria-labelledby="about">
@@ -86,7 +109,7 @@ const Landing = () => {
       </section>
 
       <section id="how" className="wrap py-10" aria-labelledby="how-title">
-        <h2 id="how-title" className={title}>How it works</h2>
+        <h2 id="how-title" className={title}>How renting works</h2>
         <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-20">
           <div className="relative pr-8 sm:pr-14">
             <img src={tower} alt="" loading="lazy" className="h-[26rem] w-full rounded-3xl object-cover lg:h-full lg:max-h-[38rem]" />
@@ -101,6 +124,14 @@ const Landing = () => {
             ))}
           </ol>
         </div>
+      </section>
+
+      <section className="wrap py-10" aria-labelledby="news">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 id="news" className={title}>Property news</h2>
+          <Link to="/news" className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">All news and videos<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+        </div>
+        <ul className="mt-8 grid gap-x-8 gap-y-10 lg:grid-cols-3">{posts.filter((p) => p.kind === "news").slice(0, 3).map((p) => <li key={p.id}><PostCard post={p} /></li>)}</ul>
       </section>
     </>
   );

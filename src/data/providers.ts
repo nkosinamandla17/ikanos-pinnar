@@ -1,4 +1,4 @@
-export type ProviderKind = "builder" | "supplier" | "agent";
+export type ProviderKind = "builder" | "supplier" | "agent" | "lawyer";
 
 export interface Provider {
   id: string;
@@ -14,6 +14,7 @@ export interface Provider {
   site: string;
   /** Only numbers published on the company's own website */
   phone?: string;
+  email?: string;
 }
 
 /** When the websites, phone numbers and facts below were last checked */
@@ -48,4 +49,11 @@ export const PROVIDERS: Provider[] = [
   { id: "rodor", category: "agent", name: "Rodor Properties", type: "Estate agent", location: "Bulawayo", specialties: ["Sales", "Property management"], why: "Founded in 1946. Shown as council-verified on property.co.zw.", site: "https://www.property.co.zw/estate-agents/rodor-properties" },
   { id: "pocock", category: "agent", name: "Pocock for Property", type: "Estate agent", location: "Bulawayo", specialties: ["Sales", "Rentals"], why: "Founded in Bulawayo in 1955.", site: "https://www.property.co.zw/estate-agents/pocock-and-co" },
   { id: "kennan", category: "agent", name: "Kennan Properties", type: "Estate agent", location: "Harare", specialties: ["Sales", "Rentals"], why: "Launched in 2004, with three branches and past Propertybook sales awards.", site: "https://www.kennanproperties.co.zw", phone: "+263 242 885 566" },
+
+  { id: "coghlan", category: "lawyer", name: "Coghlan & Welsh", type: "Law firm", location: "Bulawayo", specialties: ["Property transfers", "Mortgage bonds", "Land"], why: "Established in 1903. Says it has handled the City of Bulawayo's conveyancing for over a century.", site: "https://coghlanandwelsh.com/conveyancing-law/", phone: "+263 29 2888371", email: "admin@coghlanandwelsh.com" },
+  { id: "muvingi", category: "lawyer", name: "Muvingi & Mugadza", type: "Law firm", location: "Harare", specialties: ["Property transfers", "Sectional title", "Property checks", "Clients who can't attend in person"], why: "In the Law Society's 2026 directory, with a conveyancing department.", site: "https://www.mmmlawfirm.co.zw/expertise/conveyancing-notarial/", phone: "+263 242 798 214" },
+  { id: "kantor", category: "lawyer", name: "Kantor & Immerman", type: "Law firm", location: "Harare", specialties: ["Land transfers", "Subdivisions", "Share blocks", "Mortgage bonds"], why: "Established in 1957 and in the Law Society's 2026 directory.", site: "https://www.kantorimmerman.co.zw" },
+  { id: "wintertons", category: "lawyer", name: "Wintertons", type: "Law firm", location: "Belgravia, Harare", specialties: ["Property transfers", "Real estate finance"], why: "Founded in 1926 and in the Law Society's 2026 directory.", site: "https://wintertons.co.zw" },
+  { id: "honey", category: "lawyer", name: "Honey & Blanckenberg", type: "Law firm", location: "Harare", specialties: ["Private houses", "Commercial property"], why: "Founded in 1893 and in the Law Society's 2026 directory.", site: "https://www.honeyb.co.zw" },
+  { id: "mhishi", category: "lawyer", name: "Mhishi Nkomo Legal Practice", type: "Law firm", location: "Eastlea, Harare", specialties: ["Property contracts", "Property disputes", "Property fraud"], why: "In the Law Society's 2026 directory, with a real estate practice.", site: "https://mhishilaw.com" },
 ];

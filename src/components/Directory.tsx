@@ -1,15 +1,50 @@
 import { useState } from "react";
-import { Bookmark, ExternalLink, Phone, Search } from "lucide-react";
+import { Bookmark, ExternalLink, Mail, Phone, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Choice from "@/components/Choice";
-import { PROVIDERS, PROVIDERS_CHECKED, type ProviderKind } from "@/data/providers";
+import { PROVIDERS, PROVIDERS_CHECKED, type Provider, type ProviderKind } from "@/data/providers";
 import { useStored } from "@/hooks/use-stored";
 import { showDate } from "@/lib/dates";
 
 type Filter = "all" | ProviderKind | "saved";
 const link = "font-semibold underline underline-offset-4";
 const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+/** One company, with its ways of getting in touch. `question` fills in the email. */
+export const ProviderRow = ({ p, saved, onSave, question }: { p: Provider; saved?: boolean; onSave?: () => void; question?: { subject: string; body: string } }) => (
+  <li className="grid gap-x-8 gap-y-3 border-b border-border py-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_auto] md:items-center">
+    <div>
+      <h3 className="font-display text-2xl leading-tight">{p.name}</h3>
+      <p className="text-muted-foreground">{p.type}, {p.location}</p>
+    </div>
+    <div>
+      <p>{p.why}</p>
+      {p.caution && <p className="font-semibold">{p.caution}</p>}
+      <p className="text-muted-foreground">{p.specialties.join(", ")}</p>
+    </div>
+    <div className="flex flex-wrap gap-2 md:justify-end">
+      {p.phone && (
+        <Button asChild variant="outline" className="h-11">
+          <a href={`tel:${p.phone.replace(/[^+\d]/g, "")}`} aria-label={`Call ${p.name}, ${p.phone}`}><Phone /> {p.phone}</a>
+        </Button>
+      )}
+      {p.email && (
+        <Button asChild variant="outline" className="h-11">
+          <a href={`mailto:${p.email}${question ? `?subject=${encodeURIComponent(question.subject)}&body=${encodeURIComponent(question.body)}` : ""}`} aria-label={`Email ${p.name}`}><Mail /> Email</a>
+        </Button>
+      )}
+      <Button asChild variant="secondary" className="h-11">
+        <a href={p.site} target="_blank" rel="noreferrer" aria-label={`${p.name}, website`}><ExternalLink /> Website</a>
+      </Button>
+      {onSave && (
+        <Button variant="outline" className="h-11 w-11 px-0" aria-pressed={saved} aria-label={`Save ${p.name}`} title={saved ? "Remove from saved" : "Save"} onClick={onSave}>
+          <Bookmark className={saved ? "fill-current" : ""} />
+        </Button>
+      )}
+    </div>
+  </li>
+);
 
 /** Real companies, on the planner page and on a page of its own */
 const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
@@ -28,12 +63,12 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
   return (
     <section id="directory" aria-labelledby="directory-title" className="bg-background">
       <div className="wrap py-14 lg:py-20">
-        <Title id="directory-title" className="font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-none">Builders, suppliers and estate agents in Zimbabwe</Title>
+        <Title id="directory-title" className="font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-none">Builders, suppliers, agents and lawyers in Zimbabwe</Title>
         <p className="mt-3 max-w-[68ch] text-lg">
           Established companies, with the reason each one is listed. We don't work with them, rate them or earn from them, and details were last checked on {showDate(PROVIDERS_CHECKED)}.
         </p>
         <p className="mt-3 max-w-[68ch] text-muted-foreground">
-          Before you pay anyone, check that a builder is a member of the <a className={link} href="https://www.cifoz.co.zw" target="_blank" rel="noreferrer">Construction Industry Federation</a>, and that an estate agent is registered with the <a className={link} href="https://www.eac.co.zw" target="_blank" rel="noreferrer">Estate Agents Council</a>.
+          Before you pay anyone, check that a builder is a member of the <a className={link} href="https://www.cifoz.co.zw" target="_blank" rel="noreferrer">Construction Industry Federation</a>, and that an estate agent is registered with the <a className={link} href="https://www.eac.co.zw" target="_blank" rel="noreferrer">Estate Agents Council</a>. Check a lawyer in the <a className={link} href="https://lawsociety.org.zw/directory/" target="_blank" rel="noreferrer">Law Society directory</a>.
         </p>
         <div className="mt-8 grid items-end gap-4 lg:grid-cols-[minmax(0,1fr)_34rem]">
           <div>
@@ -43,39 +78,11 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
               <Input id="directory-search" type="search" className="h-12 pl-11 text-base" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
-          <Choice legend="Show" name="directory-filter" value={filter} onChange={(next) => setFilter(next)} options={[{ value: "all", label: "All" }, { value: "builder", label: "Builders" }, { value: "supplier", label: "Suppliers" }, { value: "agent", label: "Agents" }, { value: "saved", label: `Saved (${saved.length})` }]} />
+          <Choice legend="Show" name="directory-filter" value={filter} onChange={(next) => setFilter(next)} options={[{ value: "all", label: "All" }, { value: "builder", label: "Builders" }, { value: "supplier", label: "Suppliers" }, { value: "agent", label: "Agents" }, { value: "lawyer", label: "Lawyers" }, { value: "saved", label: `Saved (${saved.length})` }]} />
         </div>
 
         <ul className="mt-8 border-t-2 border-secondary" aria-live="polite">
-          {shown.map((p) => {
-            const isSaved = saved.includes(p.id);
-            return (
-              <li key={p.id} className="grid gap-x-8 gap-y-3 border-b border-border py-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_auto] md:items-center">
-                <div>
-                  <h3 className="font-display text-2xl leading-tight">{p.name}</h3>
-                  <p className="text-muted-foreground">{p.type}, {p.location}</p>
-                </div>
-                <div>
-                  <p>{p.why}</p>
-                  {p.caution && <p className="font-semibold">{p.caution}</p>}
-                  <p className="text-muted-foreground">{p.specialties.join(", ")}</p>
-                </div>
-                <div className="flex flex-wrap gap-2 md:justify-end">
-                  {p.phone && (
-                    <Button asChild variant="outline" className="h-11">
-                      <a href={`tel:${p.phone.replace(/[^+\d]/g, "")}`} aria-label={`Call ${p.name}, ${p.phone}`}><Phone /> {p.phone}</a>
-                    </Button>
-                  )}
-                  <Button asChild variant="secondary" className="h-11">
-                    <a href={p.site} target="_blank" rel="noreferrer" aria-label={`${p.name}, website`}><ExternalLink /> Website</a>
-                  </Button>
-                  <Button variant="outline" className="h-11 w-11 px-0" aria-pressed={isSaved} aria-label={`Save ${p.name}`} title={isSaved ? "Remove from saved" : "Save"} onClick={() => toggle(p.id)}>
-                    <Bookmark className={isSaved ? "fill-current" : ""} />
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
+          {shown.map((p) => <ProviderRow key={p.id} p={p} saved={saved.includes(p.id)} onSave={() => toggle(p.id)} />)}
           {shown.length === 0 && (
             <li className="flex flex-wrap items-center justify-between gap-4 py-8 text-lg">
               {filter === "saved" && !query ? "Nothing saved yet. Use the bookmark beside a listing to keep it here." : "No listings match your search."}

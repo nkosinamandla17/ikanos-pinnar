@@ -12,7 +12,7 @@ import { newId, triage, type Photo, type Priority, type Ticket } from "@/lib/pro
 export const PRIORITY_TONE = { urgent: "bad", high: "warn", normal: "neutral" } as const;
 
 /** Shrinks the photo so it fits in browser storage */
-const readPhoto = async (file: File) => {
+export const readPhoto = async (file: File) => {
   const image = await createImageBitmap(file);
   const scale = Math.min(1, 900 / Math.max(image.width, image.height));
   const canvas = document.createElement("canvas");

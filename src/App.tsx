@@ -3,16 +3,25 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import Directory from "@/components/Directory";
 import Layout, { SignedIn } from "@/components/Layout";
+import StaffOnly from "@/components/StaffOnly";
 import { PortfolioProvider } from "@/hooks/use-portfolio";
+import Account from "./pages/Account";
 import Applications from "./pages/Applications";
+import Buy from "./pages/Buy";
+import Funds from "./pages/Funds";
 import Landing from "./pages/Landing";
+import Lawyers from "./pages/Lawyers";
 import Login from "./pages/Login";
 import Messages from "./pages/Messages";
 import Index from "./pages/Index";
 import Maintenance from "./pages/Maintenance";
+import News, { NewsPost } from "./pages/News";
 import NotFound from "./pages/NotFound";
 import Overview from "./pages/Overview";
+import Papers from "./pages/Papers";
 import Payments from "./pages/Payments";
+import Property from "./pages/Property";
+import Sales from "./pages/Sales";
 import Tenant from "./pages/Tenant";
 import Units from "./pages/Units";
 
@@ -27,6 +36,12 @@ const App = () => (
         <Route element={<Layout />}>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/buy" element={<Buy />} />
+          <Route path="/buy/:saleId" element={<Property />} />
+          <Route path="/news" element={<News />} />
+          <Route path="/news/:postId" element={<NewsPost />} />
+          <Route path="/papers" element={<Papers />} />
+          <Route path="/lawyers" element={<Lawyers />} />
           <Route path="/planner" element={<Index />} />
           <Route path="/directory" element={<Directory title="h1" />} />
           <Route path="/tour/:unitId" element={<Suspense fallback={<p className="wrap py-20 text-lg">Loading the tour…</p>}><Tour /></Suspense>} />
@@ -39,6 +54,9 @@ const App = () => (
             <Route path="/maintenance" element={<Maintenance />} />
             <Route path="/payments" element={<Payments />} />
             <Route path="/messages" element={<Messages />} />
+            <Route path="/sales" element={<StaffOnly><Sales /></StaffOnly>} />
+            <Route path="/funds" element={<StaffOnly><Funds /></StaffOnly>} />
+            <Route path="/account" element={<Account />} />
             <Route path="/tenant" element={<Tenant />} />
           </Route>
         </Route>
