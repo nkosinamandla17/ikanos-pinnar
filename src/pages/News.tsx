@@ -8,11 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import Choice from "@/components/Choice";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { PostCard } from "@/components/PostCard";
-import { usePageTitle } from "@/hooks/use-page-title";
+import { usePageHead } from "@/hooks/use-page-head";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { showDate, today } from "@/lib/dates";
 import { POST_KINDS, linkProblem, newestFirst, type Post, type PostKind } from "@/lib/posts";
 import { newId } from "@/lib/property";
+import { postHead } from "@/lib/seo";
 
 const PostDialog = ({ post, onClose }: { post?: Post; onClose: () => void }) => {
   const { add, update } = usePortfolio();
@@ -53,7 +54,7 @@ export const NewsPost = () => {
   const { postId } = useParams();
   const { posts, ready } = usePortfolio();
   const post = posts.find((p) => p.id === postId);
-  usePageTitle(post?.title);
+  usePageHead(post ? postHead(post) : ready ? { index: false } : undefined);
   return (
     <div className="wrap pb-14 pt-2">
       <Link to="/news" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All news</Link>

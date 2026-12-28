@@ -1,39 +1,39 @@
-import { lazy } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import Layout, { SignedIn } from "@/components/Layout";
 import StaffOnly from "@/components/StaffOnly";
 import { PortfolioProvider } from "@/hooks/use-portfolio";
+import { page } from "@/lib/pages";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
 
-// Each page's code loads when it is opened, which keeps the first visit small on mobile data
-const Account = lazy(() => import("./pages/Account"));
-const Applications = lazy(() => import("./pages/Applications"));
-const Buy = lazy(() => import("./pages/Buy"));
-const Funds = lazy(() => import("./pages/Funds"));
-const Index = lazy(() => import("./pages/Index"));
-const Lawyers = lazy(() => import("./pages/Lawyers"));
-const Login = lazy(() => import("./pages/Login"));
-const Maintenance = lazy(() => import("./pages/Maintenance"));
-const Messages = lazy(() => import("./pages/Messages"));
-const News = lazy(() => import("./pages/News"));
-const Overview = lazy(() => import("./pages/Overview"));
-const Papers = lazy(() => import("./pages/Papers"));
-const Payments = lazy(() => import("./pages/Payments"));
-const Property = lazy(() => import("./pages/Property"));
-const Sales = lazy(() => import("./pages/Sales"));
-const Tenant = lazy(() => import("./pages/Tenant"));
-const Units = lazy(() => import("./pages/Units"));
-const NewsPost = lazy(() => import("./pages/News").then((m) => ({ default: m.NewsPost })));
-const Directory = lazy(() => import("@/components/Directory"));
-const Tour = lazy(() => import("./pages/Tour"));
+const Login = page("/login", () => import("./pages/Login"));
+const Buy = page("/buy", () => import("./pages/Buy"));
+const Property = page("/buy/:saleId", () => import("./pages/Property"));
+const News = page("/news", () => import("./pages/News"));
+const NewsPost = page("/news/:postId", () => import("./pages/News").then((m) => ({ default: m.NewsPost })));
+const Papers = page("/papers", () => import("./pages/Papers"));
+const Lawyers = page("/lawyers", () => import("./pages/Lawyers"));
+const Index = page("/planner", () => import("./pages/Index"));
+const Directory = page("/directory", () => import("./pages/Companies"));
+const Tour = page("/tour/:unitId", () => import("./pages/Tour"));
+const Overview = page("/overview", () => import("./pages/Overview"));
+const Units = page("/units", () => import("./pages/Units"));
+const Applications = page("/applications", () => import("./pages/Applications"));
+const Maintenance = page("/maintenance", () => import("./pages/Maintenance"));
+const Payments = page("/payments", () => import("./pages/Payments"));
+const Messages = page("/messages", () => import("./pages/Messages"));
+const Sales = page("/sales", () => import("./pages/Sales"));
+const Funds = page("/funds", () => import("./pages/Funds"));
+const Account = page("/account", () => import("./pages/Account"));
+const Tenant = page("/tenant", () => import("./pages/Tenant"));
 
-const App = () => (
+/** `router` differs: the browser's own in main.tsx, a fixed address when pages are built in entry-server.tsx. New pages also go in vercel.json. */
+const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
   <PortfolioProvider>
     <Toaster theme="light" />
-    {/* No transitions: the search boxes on Buy are kept in the address, and typing has to show at once */}
-    <BrowserRouter future={{ v7_startTransition: false, v7_relativeSplatPath: true }}>
+    {router(
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Landing />} />
@@ -45,7 +45,7 @@ const App = () => (
           <Route path="/papers" element={<Papers />} />
           <Route path="/lawyers" element={<Lawyers />} />
           <Route path="/planner" element={<Index />} />
-          <Route path="/directory" element={<Directory title="h1" />} />
+          <Route path="/directory" element={<Directory />} />
           <Route path="/tour/:unitId" element={<Tour />} />
           <Route path="*" element={<NotFound />} />
         </Route>
@@ -63,8 +63,8 @@ const App = () => (
             <Route path="/tenant" element={<Tenant />} />
           </Route>
         </Route>
-      </Routes>
-    </BrowserRouter>
+      </Routes>,
+    )}
   </PortfolioProvider>
 );
 

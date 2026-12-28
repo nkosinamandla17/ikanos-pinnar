@@ -1,19 +1,26 @@
-import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { Camera, ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import Choice from "@/components/Choice";
 import HouseModel from "@/components/HouseModel";
+import No3D from "@/components/No3D";
 import RangeField from "@/components/RangeField";
 import type { Plan } from "@/lib/plan";
+import { DEFAULT_LIGHT, SKIES, readLight, type Sky } from "@/lib/site-light";
 
 const clamp = (v: number) => Math.min(100, Math.max(0, v));
 
 const SiteView = ({ plan }: { plan: Plan }) => {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [pos, setPos] = useState({ x: 50, y: 60 });
-  const [size, setSize] = useState(48);
+  const [pos, setPos] = useState({ x: 50, y: 58 });
+  const [size, setSize] = useState(110);
   const [angle, setAngle] = useState(330);
+  const [tilt, setTilt] = useState(9);
+  const [light, setLight] = useState(DEFAULT_LIGHT);
+  const [problem, setProblem] = useState(false);
+  const site = useMemo(() => ({ tilt, light }), [tilt, light]);
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -83,7 +90,7 @@ const SiteView = ({ plan }: { plan: Plan }) => {
           <div>
             <h2 id="site-title" className="font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-none">See it on your site</h2>
             <p className="mt-3 max-w-[58ch] text-muted-foreground">
-              Point your camera at the plot, or add a photo, then drag your house into place. Photos and video stay on your device. Size it by eye: this view doesn't measure the ground.
+              Point your camera at the plot, or add a photo, then drag your house into place. Photos and video stay on your device. We match the light to your photo, and you can adjust it. Size it by eye: this view doesn't measure the ground.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -94,9 +101,9 @@ const SiteView = ({ plan }: { plan: Plan }) => {
         </div>
         <div ref={stage} className="relative mt-8 aspect-[4/5] overflow-hidden rounded-3xl bg-secondary sm:aspect-[2/1]">
           {stream ? (
-            <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+            <video ref={video} autoPlay playsInline muted onPlaying={(e) => setLight(readLight(e.currentTarget))} className="absolute inset-0 h-full w-full object-cover" />
           ) : photo ? (
-            <img src={photo} alt="Your site" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={photo} alt="Your site" onLoad={(e) => setLight(readLight(e.currentTarget))} className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <img src={`${import.meta.env.BASE_URL}3d/site.webp`} alt="Sample site: a garden with a lawn" className="absolute inset-0 h-full w-full object-cover" />
           )}
@@ -105,19 +112,27 @@ const SiteView = ({ plan }: { plan: Plan }) => {
             style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: `${size}%` }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd}
           >
-            <HouseModel plan={plan} angle={angle} plot={false} label="Your planned house placed on the site" className="block w-full" />
+            <HouseModel plan={plan} angle={angle} plot={false} site={site} onProblem={() => setProblem(true)} label="Your planned house placed on the site" className="block w-full" />
           </div>
           {(stream || photo) && (
-            <Button variant="secondary" className="absolute right-3 top-3 h-11" onClick={() => { setStream(null); setPhoto(null); }}>
+            <Button variant="secondary" className="absolute right-3 top-3 h-11" onClick={() => { setStream(null); setPhoto(null); setLight(DEFAULT_LIGHT); }}>
               <X /> {stream ? "Stop camera" : "Remove photo"}
             </Button>
           )}
         </div>
+        {problem && <No3D />}
         <div className="mt-5 grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
-          <RangeField id="site-size" label="Size" value={size} min={10} max={120} display={`${size}%`} onChange={setSize} />
+          <RangeField id="site-size" label="Size" value={size} min={10} max={250} display={`${size}%`} onChange={setSize} />
           <RangeField id="site-angle" label="Turn" value={angle} min={0} max={360} step={5} display={`${angle}°`} onChange={setAngle} />
           <RangeField id="site-x" label="Left to right" value={Math.round(pos.x)} min={0} max={100} display={`${Math.round(pos.x)}%`} onChange={(x) => setPos({ ...pos, x })} />
           <RangeField id="site-y" label="Top to bottom" value={Math.round(pos.y)} min={0} max={100} display={`${Math.round(pos.y)}%`} onChange={(y) => setPos({ ...pos, y })} />
+          {!problem && (
+            <>
+              <RangeField id="site-tilt" label="Camera height" value={tilt} min={2} max={40} display={tilt < 7 ? "Eye level" : tilt < 18 ? "Raised" : "From above"} onChange={setTilt} />
+              <RangeField id="site-sun" label="Sun direction" value={light.sun} min={0} max={360} step={5} display={`${light.sun}°`} onChange={(sun) => setLight({ ...light, sun })} />
+              <div className="sm:col-span-2"><Choice legend="Light" name="site-sky" value={light.sky} onChange={(sky) => setLight({ ...light, sky })} options={(Object.keys(SKIES) as Sky[]).map((value) => ({ value, label: SKIES[value] }))} /></div>
+            </>
+          )}
         </div>
       </div>
     </section>

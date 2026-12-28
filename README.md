@@ -25,12 +25,23 @@ Without a database connected, the app runs as a **demo**: made-up data, no login
 
 ### 2. Website (Vercel)
 
-The demo is at https://ikainos-pinnar.vercel.app, in the Vercel project `ikainos-pinnar`.
+The site is at https://pinnar.ultrajoybooking.com, in the Vercel project `ikainos-pinnar`. https://ikainos-pinnar.vercel.app shows the same site, and tells search engines that the first address is the main one.
 
 - To publish changes, run `npx vercel deploy --prod` in this folder. `vercel.json` holds the settings.
 - To connect the database, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` in the Vercel project under **Settings, Environment Variables**, then publish again. They are built into the site, so use only the publishable key.
-- In Supabase, under **Authentication, URL Configuration**, set the site URL to the address above and add `https://ikainos-pinnar.vercel.app/login` and `https://ikainos-pinnar.vercel.app/login?reset=1` as redirect URLs.
-- Vercel's free Hobby plan is for personal, non-commercial use. A business needs its paid plan or another host. The `dist` folder from `npm run build` also works on Cloudflare Pages.
+- In Supabase, under **Authentication, URL Configuration**, set the site URL to `https://pinnar.ultrajoybooking.com` and add these redirect URLs. Without them, the links in confirmation and password emails may not work:
+  - `https://pinnar.ultrajoybooking.com/login`
+  - `https://pinnar.ultrajoybooking.com/login?reset=1`
+  - `https://ikainos-pinnar.vercel.app/login`
+  - `https://ikainos-pinnar.vercel.app/login?reset=1`
+- Vercel's free Hobby plan is for personal, non-commercial use. A business needs its paid plan or another host. Another host has to follow the `rewrites` in `vercel.json`.
+
+#### Search engines
+
+- `npm run build` also writes the public pages as finished HTML, with a sitemap. Titles, descriptions and the main address are in `src/lib/seo.ts`.
+- A new page needs a route in `src/App.tsx`. Then list it in `src/lib/seo.ts` and `src/entry-server.tsx` if it is public, or in the `rewrites` of `vercel.json` if it isn't. Any other address answers "not found".
+- Sample properties are kept out of search until a database is connected.
+- Add the site in [Google Search Console](https://search.google.com/search-console) and send it `https://pinnar.ultrajoybooking.com/sitemap.xml`.
 
 ### 3. Before inviting tenants
 

@@ -1,0 +1,56 @@
+// Runs after `vite build`. Writes each public page as finished HTML, so it shows before any code runs
+// and search engines and link previews can read it. Also writes 404.html, app.html and the sitemap.
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const out = process.argv[2] ?? "dist";
+const { SITE_URL, font, pages, shell } = await import(pathToFileURL(join(process.cwd(), "node_modules/.tmp/server/entry-server.js")).href);
+const template = await readFile(join(out, "index.html"), "utf8");
+const manifest = JSON.parse(await readFile(join(out, ".vite/manifest.json"), "utf8"));
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+/** The page's own code and what it needs, so the browser fetches it all at once */
+const chunks = (key, seen = new Set()) => {
+  if (!key || seen.has(key) || manifest[key].isEntry) return seen;
+  seen.add(key);
+  (manifest[key].imports ?? []).forEach((k) => chunks(k, seen));
+  return seen;
+};
+
+const headTags = (h, data = []) => `
+    <title>${esc(h.title)}</title>
+    <meta name="description" content="${esc(h.description)}" />
+    <meta name="robots" content="${h.index ? "index, follow, max-image-preview:large" : "noindex"}" />${h.path ? `
+    <link rel="canonical" href="${SITE_URL}${h.path}" />
+    <meta property="og:url" content="${SITE_URL}${h.path}" />` : ""}
+    <meta property="og:type" content="${h.type ?? "website"}" />
+    <meta property="og:title" content="${esc(h.title)}" />
+    <meta property="og:description" content="${esc(h.description)}" />${data.length ? `
+    <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": data }).replace(/</g, "\\u003c")}</script>` : ""}
+    <link rel="preload" href="${font}" as="font" type="font/woff2" crossorigin />
+    `;
+
+const swap = (text, pattern, value) => {
+  if (!pattern.test(text)) throw new Error(`index.html has no ${pattern}`);
+  return text.replace(pattern, () => value);
+};
+const write = async (file, head, data, body, source) => {
+  const preload = source ? [...chunks(`src/pages/${source}.tsx`)].map((k) => `<link rel="modulepreload" crossorigin href="/${manifest[k].file}">`).join("\n    ") : "";
+  let html = swap(template, /<!--head-->[\s\S]*?<!--\/head-->/, headTags(head, data) + preload);
+  html = swap(html, /<div id="root"><\/div>/, `<div id="root">${body}</div>`);
+  await mkdir(dirname(join(out, file)), { recursive: true });
+  await writeFile(join(out, file), html);
+};
+
+const list = await pages();
+for (const p of list) {
+  if (!p.body.includes("<h1")) throw new Error(`${p.path} was built without its content`);
+  await write(p.file, p.head, p.data, p.body, p.source);
+}
+await write("app.html", { ...shell, path: "" }, [], ""); // one file for many addresses, so it names none; the app fills it in
+
+const urls = list.filter((p) => p.head.index).map((p) => `  <url><loc>${SITE_URL}${p.path}</loc>${p.changed ? `<lastmod>${p.changed}</lastmod>` : ""}</url>`);
+await writeFile(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
+await rm(join(out, ".vite/manifest.json"));
+console.log(`Built ${list.length} pages and a sitemap with ${urls.length} addresses.`);

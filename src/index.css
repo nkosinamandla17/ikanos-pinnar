@@ -1,3 +1,11 @@
+/* Our own copy, so no other site has to be reached before text shows. OFL licence, from Google Fonts. */
+@font-face {
+  font-family: "Radio Canada";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/radio-canada-latin.woff2") format("woff2");
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

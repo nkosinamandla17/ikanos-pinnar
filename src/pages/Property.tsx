@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, Modal, Section, SelectField, Tag } from "@/components/kit";
 import { CheckList, VerifiedTag } from "@/components/Verified";
-import { usePageTitle } from "@/hooks/use-page-title";
+import { usePageHead } from "@/hooks/use-page-head";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { money } from "@/lib/plan";
 import { saleFacts, salePicture } from "@/lib/sale-view";
@@ -48,11 +48,11 @@ const OfferDialog = ({ sale, onClose }: { sale: Sale; onClose: () => void }) => 
 
 const Property = () => {
   const { saleId } = useParams();
-  const { forSale, ready } = usePortfolio();
+  const { forSale, ready, live } = usePortfolio();
   const [offering, setOffering] = useState(false);
   const sale = forSale.find((s) => s.id === saleId);
   const search = (useLocation().state as { search?: string } | null)?.search ?? "";
-  usePageTitle(sale?.name);
+  usePageHead(sale ? { title: `${sale.name}, ${sale.address} | Ikanós Pinnâh`, description: sale.about || saleFacts(sale) } : ready ? { index: false } : undefined);
   const back = <Link to={{ pathname: "/buy", search }} className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All properties</Link>;
   if (!sale) return <div className="wrap py-14">{ready ? <h1 className="mb-4 font-display text-4xl leading-tight">This property is no longer for sale</h1> : <p className="mb-4 text-lg" role="status">Loading…</p>}{back}</div>;
   const facts = [["Price", money(sale.price)], ["Size", saleFacts(sale)], ["Ownership", TENURES[sale.tenure]], ["Place", sale.address]];
@@ -62,8 +62,8 @@ const Property = () => {
       {back}
       <div className="mt-3 grid gap-x-12 gap-y-8 lg:grid-cols-2">
         <figure>
-          <img src={salePicture(sale)} alt="" className="h-72 w-full rounded-[2rem] object-cover sm:h-[28rem]" />
-          <figcaption className="mt-2 text-sm text-muted-foreground">Example picture. Visit before you decide.</figcaption>
+          <img {...salePicture(sale)} sizes="(min-width: 1024px) 40rem, 100vw" alt="" className="h-72 w-full rounded-[2rem] object-cover sm:h-[28rem]" />
+          <figcaption className="mt-2 text-sm text-muted-foreground">{live ? "Example picture. Visit before you decide." : "Sample property with an example picture. It isn't really for sale."}</figcaption>
         </figure>
         <div className="self-center">
           <p className="flex flex-wrap gap-2"><VerifiedTag sale={sale} />{sale.status === "offer" && <Tag>Under offer</Tag>}</p>

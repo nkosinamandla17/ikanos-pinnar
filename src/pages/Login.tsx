@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from "react-route
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/kit";
-import tower from "@/assets/style/tower.jpg";
+import tower from "@/assets/web/tower-900.webp";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { START, roleOf } from "@/lib/role";
 import { supabase } from "@/lib/supabase";

@@ -5,7 +5,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { FullLogo } from "@/components/Logo";
 import Navigation from "@/components/Navigation";
 import { samplePortfolio } from "@/data/seed";
-import { useSectionTitle } from "@/hooks/use-page-title";
+import { useSectionHead } from "@/hooks/use-page-head";
 import { usePortfolio } from "@/hooks/use-portfolio";
 
 /** Pages for managers and tenants. The database also checks every request, so this is only for convenience. */
@@ -22,7 +22,7 @@ const Layout = ({ app = false }: { app?: boolean }) => {
   const way = useNavigationType();
   const last = useRef(pathname);
   const { live, data, replace } = usePortfolio();
-  useSectionTitle();
+  useSectionHead();
 
   useEffect(() => {
     const samePage = last.current === pathname;

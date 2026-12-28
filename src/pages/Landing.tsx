@@ -2,11 +2,11 @@ import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Box, FileText, HandCoins, KeyRound, MessageCircle, Ruler, Scale, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import hero from "@/assets/style/hero.jpg";
-import tower from "@/assets/style/tower.jpg";
-import room1 from "@/assets/style/room-1.jpg";
-import room2 from "@/assets/style/room-2.jpg";
-import room3 from "@/assets/style/room-3.jpg";
+import hero from "@/assets/web/hero-1600.webp";
+import tower from "@/assets/web/tower-900.webp";
+import room1 from "@/assets/web/room-1-640.webp";
+import room2 from "@/assets/web/room-2-640.webp";
+import room3 from "@/assets/web/room-3-640.webp";
 import { PostCard } from "@/components/PostCard";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { money } from "@/lib/plan";
@@ -42,7 +42,7 @@ const Landing = () => {
     <>
       <section className="wrap">
         <div className="relative overflow-hidden rounded-[2rem] bg-[#8d8f91]">
-          <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover object-[78%_50%]" />
+          <img src={hero} {...{ fetchpriority: "high" }} alt="" className="absolute inset-0 h-full w-full object-cover object-[78%_50%]" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/55 to-black/35 sm:from-black/65 sm:via-black/40 sm:to-transparent" />
           <div className="relative flex min-h-[34rem] flex-col items-start justify-center px-6 py-14 text-white sm:px-14">
             <h1 className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[1.05]">Find, buy or build your home in Zimbabwe</h1>
@@ -82,7 +82,7 @@ const Landing = () => {
         <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <div>
             <h2 id="homes-title" className={title}>Homes to rent</h2>
-            <p className="mt-4 text-muted-foreground">Pictures show an example room. Open the tour to see the real room size.</p>
+            <p className="mt-4 text-muted-foreground">{!live && "These are sample homes. "}Pictures show an example room. Open the tour to see the real room size.</p>
           </div>
           <div>
             <ul ref={track} className="flex snap-x gap-5 overflow-x-auto pb-3" tabIndex={0} aria-label="Homes to rent">

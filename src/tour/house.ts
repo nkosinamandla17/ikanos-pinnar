@@ -3,7 +3,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Plan } from "@/lib/plan";
 import { showLength } from "@/lib/units";
 import { block, darkMetal, dispose, filesIn, gloss, glow, halo, layFeet, lightFromGarden, materialsBuilt, onAsset, rod, scanned, solid } from "./assets";
-import { shadowFloor } from "./models";
+import type { SiteLight, Sky } from "@/lib/site-light";
+import type { drawWithoutGraphics } from "./software";
 
 /** The planned house in feet, standing on y = 0 with its front facing +z. */
 
@@ -483,6 +484,13 @@ const buildPlot = ({ width: W, depth: D }: Plan, { path, drive }: Layout) => {
 /* ---------- Drawing ---------- */
 
 let renderer: THREE.WebGLRenderer | undefined;
+const views = new Set<() => void>();
+let blocked = false;
+/** Whether this browser gives us 3D graphics. If not, the processor draws the house: slower, but still the real model. */
+const hasGraphics = () => {
+  if (!blocked) try { shared(); } catch { blocked = true; }
+  return !blocked;
+};
 /** Browsers limit how many 3D views a page may hold, so every house is drawn by this one and copied out */
 const shared = () => {
   if (!renderer) {
@@ -490,17 +498,47 @@ const shared = () => {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.NeutralToneMapping;
+    // After sleep or a driver update the graphics card forgets everything. Three puts it back; then every house is drawn again.
+    renderer.domElement.addEventListener("webglcontextrestored", () => setTimeout(() => views.forEach((redraw) => redraw())));
   }
   return renderer;
 };
 
 const FOV = 24;
 
-export interface HouseView { plot: boolean; dimensions: boolean; evening?: boolean }
+/** Sunlight for a photo: colour, strength and height of the sun, light from the sky, and how dark its shadow is */
+const SKY: Record<Sky, { sun: string; power: number; height: number; fill: number; tint: string; glow: number; shadow: number; soft: number }> = {
+  sunny: { sun: "#fff1da", power: 2.6, height: 0.95, fill: 1.5, tint: "#ffffff", glow: 0, shadow: 0.5, soft: 2 },
+  sunset: { sun: "#ffa95c", power: 2.5, height: 0.5, fill: 0.85, tint: "#ffc79a", glow: 1, shadow: 0.42, soft: 4 },
+  cloudy: { sun: "#eef3f8", power: 0.7, height: 1.6, fill: 1.55, tint: "#dfe7ee", glow: 0.4, shadow: 0.55, soft: 12 },
+};
 
-export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, evening = false }: HouseView) => {
-  const TILT = ((plot ? 22 : 9) * Math.PI) / 180; // photos of a site are taken from nearer the ground
-  shared(); // fails here, before anything is shown, when there's no 3D
+/** Ground that only shows shadows, which fade out before the edge of the picture */
+const siteGround = () => {
+  const reach = { value: 1 };
+  const material = new THREE.ShadowMaterial({ opacity: 0.38 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.reach = reach;
+    shader.vertexShader = shader.vertexShader.replace("void main() {", "varying vec2 spot;\nvoid main() {\n\tspot = position.xz;");
+    shader.fragmentShader = shader.fragmentShader.replace("void main() {", "varying vec2 spot;\nuniform float reach;\nvoid main() {")
+      .replace("opacity * ( 1.0 - getShadowMask() )", "opacity * ( 1.0 - getShadowMask() ) * ( 1.0 - smoothstep( reach * 0.6, reach * 0.97, length( spot ) ) )");
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), material);
+  mesh.receiveShadow = true;
+  return { mesh, material, reach };
+};
+
+export interface HouseView { plot: boolean; dimensions: boolean; evening?: boolean;
+  /** Called once the house can be seen */
+  onReady?: () => void;
+}
+
+export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, evening = false, onReady }: HouseView) => {
+  let TILT = ((plot ? 22 : 9) * Math.PI) / 180; // photos of a site are taken from nearer the ground
+  let light: SiteLight | undefined;
+  let byHand: typeof drawWithoutGraphics | undefined;
+  let sharpen: ReturnType<typeof setTimeout> | undefined;
+  let lastDrawn = 0;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1.6, 1, 2000);
   const sun = new THREE.DirectionalLight(evening ? "#9db4e6" : "#fff1da", evening ? 0.55 : 2.6);
@@ -510,9 +548,10 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
   sun.shadow.normalBias = 0.12;
   scene.add(sun, sun.target);
   lightFromGarden(scene, evening ? 0.62 : 1.9);
-  const ground = shadowFloor(600, 600);
-  ground.visible = !plot;
-  scene.add(ground);
+  const ground = siteGround();
+  ground.mesh.visible = !plot;
+  const skylight = new THREE.HemisphereLight("#ffffff", "#8a8f78", 0);
+  scene.add(ground.mesh, skylight);
   let house = new THREE.Group();
   scene.add(house);
   let plan: Plan;
@@ -523,7 +562,8 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
   const frame = () => {
     const { width: W, depth: D, floors } = plan;
     const top = floors * STOREY + (plan.roof === "flat" ? 4.8 : (Math.min(W, D) * PITCH) / 2 + 0.6);
-    const reach = plot ? Math.hypot(W / 2 + YARD, D / 2 + YARD) : Math.hypot(W / 2 + OVERHANG, D / 2 + REACH + 3) + top * 0.2;
+    const reach = plot ? Math.hypot(W / 2 + YARD, D / 2 + YARD) : Math.hypot(W / 2 + OVERHANG, D / 2 + REACH + 3) + top * (light ? 0.75 : 0.2);
+    ground.reach.value = reach;
     // A frame that fits every angle, so the house keeps its size while it turns
     const tall = (plot ? Math.max(top, 16) : top) * Math.cos(TILT);
     const depth = reach * Math.sin(TILT);
@@ -539,7 +579,18 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const spread = Math.max(reach, top) * 1.15;
-    sun.position.set(-0.62, 0.72, 0.5).multiplyScalar(spread * 2);
+    if (light) {
+      const sky = SKY[light.sky];
+      const turn = (light.sun * Math.PI) / 180;
+      sun.color.set(sky.sun);
+      sun.intensity = sky.power;
+      sun.position.set(Math.sin(turn), sky.height, Math.cos(turn)).normalize().multiplyScalar(spread * 2);
+      sun.shadow.radius = sky.soft;
+      scene.environmentIntensity = sky.fill;
+      skylight.color.set(sky.tint);
+      skylight.intensity = sky.glow;
+      ground.material.opacity = sky.shadow;
+    } else sun.position.set(-0.62, 0.72, 0.5).multiplyScalar(spread * 2);
     Object.assign(sun.shadow.camera, { left: -spread, right: spread, top: spread, bottom: -spread, near: 1, far: spread * 5 });
     sun.shadow.camera.updateProjectionMatrix();
   };
@@ -586,14 +637,28 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
     const height = Math.round(width / aspect);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     house.rotation.y = -angle;
-    const r = shared();
-    r.setSize(width, height, false);
-    r.render(scene, camera);
     const c = canvas.getContext("2d")!;
-    c.clearRect(0, 0, width, height);
-    c.drawImage(r.domElement, 0, 0);
+    if (byHand) {
+      // While someone is turning or changing it, a rough picture keeps up. A sharp one follows when they stop.
+      const rough = performance.now() - lastDrawn < 350;
+      const detail = Math.min(1, Math.sqrt((rough ? 90_000 : 650_000) / (width * height))); // points the processor can manage in time
+      const made = byHand(scene, camera, Math.round(width * detail), Math.round(height * detail), { sun, sky: skylight, reach: ground.reach.value, shade: ground.material.opacity, onGround: !plot });
+      c.clearRect(0, 0, width, height);
+      c.drawImage(made, 0, 0, width, height);
+      clearTimeout(sharpen);
+      if (rough) sharpen = setTimeout(() => { lastDrawn = 0; redraw(); }, 380);
+      lastDrawn = performance.now();
+    } else {
+      const r = shared();
+      r.setSize(width, height, false);
+      r.render(scene, camera);
+      c.clearRect(0, 0, width, height);
+      c.drawImage(r.domElement, 0, 0);
+    }
     if (dimensions) labels(c);
+    if (!seen) { seen = true; onReady?.(); }
   };
+  let seen = false;
   let begun = false;
   let ready = false;
   let gone = false;
@@ -602,12 +667,14 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
   const prepare = async () => {
     await filesIn(8000);
     if (gone) return;
-    await materialsBuilt(shared(), scene, camera);
+    if (hasGraphics()) await materialsBuilt(shared(), scene, camera);
+    else byHand = (await import("./software")).drawWithoutGraphics;
     if (gone) return;
     ready = true;
     redraw();
   };
   const forget = onAsset(redraw);
+  views.add(redraw);
   const resize = new ResizeObserver(redraw);
   resize.observe(canvas);
 
@@ -626,9 +693,20 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
       redraw();
     },
     setAngle: (degrees: number) => { angle = (degrees * Math.PI) / 180; redraw(); },
+    /** Matches the photo behind it: how far above the ground it was taken, in degrees, and its light */
+    setSite: (tilt: number, next: SiteLight) => {
+      TILT = (tilt * Math.PI) / 180;
+      light = next;
+      if (!plan) return;
+      frame();
+      canvas.style.aspectRatio = String(aspect);
+      redraw();
+    },
     destroy: () => {
+      views.delete(redraw);
       gone = true;
       cancelAnimationFrame(queued);
+      clearTimeout(sharpen);
       resize.disconnect();
       forget();
       dispose(scene);
