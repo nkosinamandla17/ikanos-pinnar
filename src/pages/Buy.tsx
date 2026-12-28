@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import Choice from "@/components/Choice";
 import { Field, PageHead, Tag } from "@/components/kit";
@@ -11,15 +10,19 @@ import { TENURES, verification, type SaleKind } from "@/lib/sales";
 
 const Buy = () => {
   const { forSale, ready } = usePortfolio();
-  const [kind, setKind] = useState<"all" | SaleKind>("all");
-  const [place, setPlace] = useState("");
-  const [most, setMost] = useState("");
-  const [only, setOnly] = useState(false);
+  // The search is kept in the address, so Back returns to it and it can be sent to someone
+  const [params, setParams] = useSearchParams();
+  const set = (key: string, value: string) => setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p; }, { replace: true });
+  const asked = params.get("kind");
+  const kind: "all" | SaleKind = asked === "house" || asked === "stand" ? asked : "all";
+  const place = params.get("place") ?? "";
+  const most = params.get("most") ?? "";
+  const only = params.has("verified");
   const words = place.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = forSale.filter((s) =>
     (kind === "all" || s.kind === kind) && (!most || s.price <= Number(most)) && (!only || verification(s).verified) &&
     words.every((w) => `${s.name} ${s.address}`.toLowerCase().includes(w)));
-  const clear = () => { setKind("all"); setPlace(""); setMost(""); setOnly(false); };
+  const clear = () => setParams({}, { replace: true });
 
   return (
     <>
@@ -28,16 +31,16 @@ const Buy = () => {
       </PageHead>
       <div className="wrap pb-14">
         <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[20rem_minmax(0,1fr)_12rem_auto]">
-          <Choice legend="Show" name="sale-kind" value={kind} onChange={(v) => setKind(v)} options={[{ value: "all", label: "All" }, { value: "house", label: "Houses" }, { value: "stand", label: "Stands" }]} />
-          <Field id="place" label="Town or suburb" type="search" value={place} onChange={(e) => setPlace(e.target.value)} />
-          <Field id="most" label="Highest price (US$)" type="number" inputMode="numeric" min={0} value={most} onChange={(e) => setMost(e.target.value)} />
-          <label className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-secondary" checked={only} onChange={(e) => setOnly(e.target.checked)} />Verified only</label>
+          <Choice legend="Show" name="sale-kind" value={kind} onChange={(v) => set("kind", v === "all" ? "" : v)} options={[{ value: "all", label: "All" }, { value: "house", label: "Houses" }, { value: "stand", label: "Stands" }]} />
+          <Field id="place" label="Town or suburb" type="search" value={place} onChange={(e) => set("place", e.target.value)} />
+          <Field id="most" label="Highest price (US$)" type="number" inputMode="numeric" min={0} value={most} onChange={(e) => set("most", e.target.value)} />
+          <label className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-secondary" checked={only} onChange={(e) => set("verified", e.target.checked ? "1" : "")} />Verified only</label>
         </div>
         <p className="mt-6 text-muted-foreground" aria-live="polite">{ready || forSale.length ? `${shown.length} ${shown.length === 1 ? "property" : "properties"}. Pictures are examples.` : "Loading properties…"}</p>
         <ul className="mt-4 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((s) => (
             <li key={s.id}>
-              <Link to={`/buy/${s.id}`} className="group block rounded-3xl">
+              <Link to={`/buy/${s.id}`} state={{ search: params.toString() }} className="group block rounded-3xl">
                 <img src={salePicture(s)} alt="" loading="lazy" className="h-64 w-full rounded-3xl object-cover" />
                 <p className="mt-4 flex flex-wrap gap-2"><VerifiedTag sale={s} />{s.status === "offer" && <Tag>Under offer</Tag>}</p>
                 <h2 className="mt-2 text-xl font-semibold group-hover:underline group-hover:underline-offset-4">{s.name}</h2>

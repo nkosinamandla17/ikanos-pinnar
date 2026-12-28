@@ -81,6 +81,7 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
           <Choice legend="Show" name="directory-filter" value={filter} onChange={(next) => setFilter(next)} options={[{ value: "all", label: "All" }, { value: "builder", label: "Builders" }, { value: "supplier", label: "Suppliers" }, { value: "agent", label: "Agents" }, { value: "lawyer", label: "Lawyers" }, { value: "saved", label: `Saved (${saved.length})` }]} />
         </div>
 
+        {Title === "h1" && <h2 className="sr-only">Listings</h2>}
         <ul className="mt-8 border-t-2 border-secondary" aria-live="polite">
           {shown.map((p) => <ProviderRow key={p.id} p={p} saved={saved.includes(p.id)} onSave={() => toggle(p.id)} />)}
           {shown.length === 0 && (

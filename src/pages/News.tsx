@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import Choice from "@/components/Choice";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { PostCard } from "@/components/PostCard";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { showDate, today } from "@/lib/dates";
 import { POST_KINDS, linkProblem, newestFirst, type Post, type PostKind } from "@/lib/posts";
@@ -52,10 +53,11 @@ export const NewsPost = () => {
   const { postId } = useParams();
   const { posts, ready } = usePortfolio();
   const post = posts.find((p) => p.id === postId);
+  usePageTitle(post?.title);
   return (
     <div className="wrap pb-14 pt-2">
       <Link to="/news" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All news</Link>
-      <div className="mt-6 max-w-3xl">{post ? <PostCard post={post} full /> : <p className="text-lg">{ready ? "This post is no longer here." : "Loading…"}</p>}</div>
+      <div className="mt-6 max-w-3xl">{post ? <PostCard post={post} full /> : ready ? <h1 className="font-display text-4xl leading-tight">This post is no longer here</h1> : <p className="text-lg" role="status">Loading…</p>}</div>
     </div>
   );
 };

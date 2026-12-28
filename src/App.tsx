@@ -1,37 +1,39 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import Directory from "@/components/Directory";
 import Layout, { SignedIn } from "@/components/Layout";
 import StaffOnly from "@/components/StaffOnly";
 import { PortfolioProvider } from "@/hooks/use-portfolio";
-import Account from "./pages/Account";
-import Applications from "./pages/Applications";
-import Buy from "./pages/Buy";
-import Funds from "./pages/Funds";
 import Landing from "./pages/Landing";
-import Lawyers from "./pages/Lawyers";
-import Login from "./pages/Login";
-import Messages from "./pages/Messages";
-import Index from "./pages/Index";
-import Maintenance from "./pages/Maintenance";
-import News, { NewsPost } from "./pages/News";
 import NotFound from "./pages/NotFound";
-import Overview from "./pages/Overview";
-import Papers from "./pages/Papers";
-import Payments from "./pages/Payments";
-import Property from "./pages/Property";
-import Sales from "./pages/Sales";
-import Tenant from "./pages/Tenant";
-import Units from "./pages/Units";
 
-// The 3D library is large, so it loads only when a tour is opened
+// Each page's code loads when it is opened, which keeps the first visit small on mobile data
+const Account = lazy(() => import("./pages/Account"));
+const Applications = lazy(() => import("./pages/Applications"));
+const Buy = lazy(() => import("./pages/Buy"));
+const Funds = lazy(() => import("./pages/Funds"));
+const Index = lazy(() => import("./pages/Index"));
+const Lawyers = lazy(() => import("./pages/Lawyers"));
+const Login = lazy(() => import("./pages/Login"));
+const Maintenance = lazy(() => import("./pages/Maintenance"));
+const Messages = lazy(() => import("./pages/Messages"));
+const News = lazy(() => import("./pages/News"));
+const Overview = lazy(() => import("./pages/Overview"));
+const Papers = lazy(() => import("./pages/Papers"));
+const Payments = lazy(() => import("./pages/Payments"));
+const Property = lazy(() => import("./pages/Property"));
+const Sales = lazy(() => import("./pages/Sales"));
+const Tenant = lazy(() => import("./pages/Tenant"));
+const Units = lazy(() => import("./pages/Units"));
+const NewsPost = lazy(() => import("./pages/News").then((m) => ({ default: m.NewsPost })));
+const Directory = lazy(() => import("@/components/Directory"));
 const Tour = lazy(() => import("./pages/Tour"));
 
 const App = () => (
   <PortfolioProvider>
     <Toaster theme="light" />
-    <BrowserRouter>
+    {/* No transitions: the search boxes on Buy are kept in the address, and typing has to show at once */}
+    <BrowserRouter future={{ v7_startTransition: false, v7_relativeSplatPath: true }}>
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Landing />} />
@@ -44,7 +46,8 @@ const App = () => (
           <Route path="/lawyers" element={<Lawyers />} />
           <Route path="/planner" element={<Index />} />
           <Route path="/directory" element={<Directory title="h1" />} />
-          <Route path="/tour/:unitId" element={<Suspense fallback={<p className="wrap py-20 text-lg">Loading the tour…</p>}><Tour /></Suspense>} />
+          <Route path="/tour/:unitId" element={<Tour />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
         <Route element={<Layout app />}>
           <Route element={<SignedIn />}>
@@ -60,7 +63,6 @@ const App = () => (
             <Route path="/tenant" element={<Tenant />} />
           </Route>
         </Route>
-        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   </PortfolioProvider>

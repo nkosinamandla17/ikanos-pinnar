@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/kit";
 import tower from "@/assets/style/tower.jpg";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { START, roleOf } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 
 type Mode = "in" | "up" | "forgot";
@@ -21,7 +22,7 @@ const problem = (code?: string) => ({
 }[code ?? ""] ?? "That didn't work. Check your connection and try again.");
 
 const Login = () => {
-  const { live, ready, user, data, home } = usePortfolio();
+  const { live, ready, user, staff, data, home } = usePortfolio();
   const [params] = useSearchParams();
   const from = (useLocation().state as { from?: string } | null)?.from;
   const navigate = useNavigate();
@@ -32,7 +33,12 @@ const Login = () => {
   const mode = resetting ? "new" : chosen;
 
   if (!live) return <Navigate to="/overview" replace />;
-  if (user && ready && !resetting) return <Navigate to={home.leases.length && !data.units.length ? "/tenant" : from ?? "/overview"} replace />;
+  if (user && ready && !resetting) {
+    const role = roleOf({ staff, data, home });
+    // Back to the page they asked for, unless it's a manager's page and they don't manage anything
+    const open = from && (role === "manager" || /^\/(account|tenant)\b/.test(from)) ? from : START[role];
+    return <Navigate to={open} replace />;
+  }
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -50,7 +56,7 @@ const Login = () => {
     // The same words whether or not the address has an account, so this can't be used to look people up
     if (mode === "up") setSent(`Check ${email} for a link to confirm your account.`);
     if (mode === "forgot") setSent(`If ${email} has an account, a reset link is on its way.`);
-    if (mode === "new") { toast("Password saved."); navigate("/overview", { replace: true }); }
+    if (mode === "new") { toast("Password saved."); navigate("/login", { replace: true }); }
   };
 
   return (
@@ -62,7 +68,7 @@ const Login = () => {
           <div className="mt-6 space-y-6"><p className="text-lg" role="status">{sent}</p><Button variant="outline" className="h-11" onClick={() => { setSent(""); setMode("in"); }}>Back to sign in</Button></div>
         ) : (
           <>
-            {mode === "up" && <p className="mt-4 text-muted-foreground">Renting a home here? Use the same email address you gave your property manager, and your home appears once you confirm it.</p>}
+            {mode === "up" && <p className="mt-4 text-muted-foreground">Already renting, buying or building with us? Use the email address you gave us, and your home or account appears once you confirm it.</p>}
             <form onSubmit={submit} className="mt-8 space-y-5">
               {mode !== "new" && <Field id="email" name="email" label="Email" type="email" autoComplete="email" required maxLength={120} />}
               {mode !== "forgot" && <Field key={mode} id="password" name="password" label={mode === "in" ? "Password" : "Password, at least 10 characters"} type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} minLength={mode === "in" ? undefined : 10} maxLength={72} required />}

@@ -140,7 +140,7 @@ export const funds = (entries: Entry[]) => {
 };
 
 export const entriesOf = (entries: Entry[], accountId: string) =>
-  entries.filter((e) => e.accountId === accountId).sort((a, b) => ((b.settled ?? b.date) > (a.settled ?? a.date) ? 1 : -1));
+  entries.filter((e) => e.accountId === accountId).sort((a, b) => (b.settled ?? b.date).localeCompare(a.settled ?? a.date));
 
 /** Cents matter in an account, so they show when there are any */
 export const cash = (n: number) =>

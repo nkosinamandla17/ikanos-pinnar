@@ -36,7 +36,7 @@ const Overview = () => {
   ];
 
   if (!data.units.length && !todo.length) {
-    return <PageHead title="Add your first unit" action={<Button asChild size="lg"><Link to="/units">Go to units</Link></Button>}>Once a unit is in, you can advertise it with a 3D tour, take applications and track its rent and repairs.</PageHead>;
+    return <PageHead title="Add your first unit" action={<><Button asChild size="lg"><Link to="/units">Go to units</Link></Button><Button asChild size="lg" variant="outline"><Link to="/account">I'm buying or building</Link></Button></>}>Once a unit is in, you can advertise it with a 3D tour, take applications and track its rent and repairs.</PageHead>;
   }
 
   return (

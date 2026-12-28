@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { CircleUser, DraftingCompass, Ellipsis, FileCheck2, FileText, HardHat, House, KeyRound, Landmark, LayoutDashboard, MapPinHouse, MessageSquare, Newspaper, PiggyBank, Scale, Tag, Wallet, Wrench, type LucideIcon } from "lucide-react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LogoTile } from "@/components/Logo";
 import { Modal } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { START, roleOf } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 
 const PUBLIC = [["/buy", "Buy"], ["/#homes", "Rent"], ["/papers", "Papers"], ["/lawyers", "Lawyers"], ["/planner", "House planner"], ["/directory", "Builders and agents"], ["/news", "News"]];
@@ -22,10 +23,11 @@ const Navigation = ({ app }: { app: boolean }) => {
   const { live, user, staff, data, home } = usePortfolio();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  // A signed-in tenant with nothing to manage doesn't need the manager's pages
-  const tenantOnly = live && !staff && !data.units.length && home.leases.length > 0;
-  const clientOnly = live && !staff && !data.units.length && !tenantOnly && home.accounts.length + home.purchases.length > 0;
+  const { pathname, hash } = useLocation();
+  // Signed-in tenants and clients with nothing to manage don't need the manager's pages
+  const role = live ? roleOf({ staff, data, home }) : "manager";
+  const tenantOnly = role === "tenant";
+  const clientOnly = role === "client";
   const links = !app ? PUBLIC : [...(tenantOnly || clientOnly ? [] : MANAGER), ...(staff ? STAFF : []), ...(!live || home.leases.length ? [["/tenant", live ? "My home" : "Tenant view"]] : []), ["/account", live ? "My account" : "Client view"]];
 
   const signOut = async () => {
@@ -35,14 +37,14 @@ const Navigation = ({ app }: { app: boolean }) => {
     navigate("/");
   };
 
-  const account = !live ? ["/overview", "Demo"] : user ? [tenantOnly ? "/tenant" : clientOnly ? "/account" : "/overview", "Account"] : ["/login", "Sign in"];
+  const account = !live ? ["/overview", "Demo"] : user ? [START[role], "Account"] : ["/login", "Sign in"];
   // Five tabs at most, so each stays wide enough for a thumb. The rest go under More.
   const tabList = !app ? [["/buy", "Buy"], ["/#homes", "Rent"], ["/papers", "Papers"], account]
     : tenantOnly ? [["/tenant", "My home"], ["/account", "My account"], ["/buy", "Buy"]]
       : clientOnly ? [["/account", "My account"], ["/buy", "Buy"], ["/papers", "Papers"], ["/lawyers", "Lawyers"]]
       : [["/overview", "Overview"], ["/units", "Units"], ["/maintenance", "Repairs"], ["/payments", "Payments"]];
   const more = [...links.filter(([to]) => !tabList.some(([tab]) => tab === to)), ...(app ? PUBLIC : []).filter(([to]) => !tabList.some(([tab]) => tab === to))];
-  const isHere = (to: string) => (to === "/#homes" ? pathname === "/" || pathname.startsWith("/tour/") : pathname === to || pathname.startsWith(`${to}/`));
+  const isHere = (to: string) => (to === "/#homes" ? (pathname === "/" && hash === "#homes") || pathname.startsWith("/tour/") : pathname === to || pathname.startsWith(`${to}/`));
 
   return (
     <>
@@ -54,7 +56,7 @@ const Navigation = ({ app }: { app: boolean }) => {
           </Link>
           <ul className="hidden flex-wrap items-center justify-end lg:flex">
             {links.map(([to, label]) => (
-              <li key={to}>{to.includes("#") ? <Link to={to} className={item}>{label}</Link> : <NavLink to={to} end className={item}>{label}</NavLink>}</li>
+              <li key={to}><Link to={to} aria-current={isHere(to) ? "page" : undefined} className={item}>{label}</Link></li>
             ))}
             <li className="ml-3">
               {app && user ? <Button variant="outline" className="h-11" onClick={signOut}>Sign out</Button>
@@ -69,7 +71,7 @@ const Navigation = ({ app }: { app: boolean }) => {
             const Icon = ICONS[to];
             return <li key={to} className="flex-1"><Link to={to} aria-current={isHere(to) ? "page" : undefined} className={tab}><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden />{label}</Link></li>;
           })}
-          {more.length > 0 && <li className="flex-1"><button type="button" aria-haspopup="dialog" aria-current={more.some(([to]) => pathname === to) ? "true" : undefined} onClick={() => setOpen(true)} className={tab}><Ellipsis className="h-6 w-6" strokeWidth={1.75} aria-hidden />More</button></li>}
+          {more.length > 0 && <li className="flex-1"><button type="button" aria-haspopup="dialog" aria-current={more.some(([to]) => isHere(to)) ? "true" : undefined} onClick={() => setOpen(true)} className={tab}><Ellipsis className="h-6 w-6" strokeWidth={1.75} aria-hidden />More</button></li>}
         </ul>
       </nav>
       {open && (
@@ -77,7 +79,7 @@ const Navigation = ({ app }: { app: boolean }) => {
           <ul>
             {more.map(([to, label]) => {
               const Icon = ICONS[to];
-              return <li key={to} className="border-b border-border last:border-b-0"><Link to={to} onClick={() => setOpen(false)} aria-current={pathname === to ? "page" : undefined} className="flex min-h-14 items-center gap-4 text-lg aria-[current=page]:font-bold"><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden />{label}</Link></li>;
+              return <li key={to} className="border-b border-border last:border-b-0"><Link to={to} onClick={() => setOpen(false)} aria-current={isHere(to) ? "page" : undefined} className="flex min-h-14 items-center gap-4 text-lg aria-[current=page]:font-bold"><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden />{label}</Link></li>;
             })}
           </ul>
           {user && <Button variant="outline" onClick={signOut}>Sign out</Button>}

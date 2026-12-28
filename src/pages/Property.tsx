@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, Modal, Section, SelectField, Tag } from "@/components/kit";
 import { CheckList, VerifiedTag } from "@/components/Verified";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { money } from "@/lib/plan";
 import { saleFacts, salePicture } from "@/lib/sale-view";
@@ -50,8 +51,10 @@ const Property = () => {
   const { forSale, ready } = usePortfolio();
   const [offering, setOffering] = useState(false);
   const sale = forSale.find((s) => s.id === saleId);
-  const back = <Link to="/buy" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All properties</Link>;
-  if (!sale) return <div className="wrap py-14"><p className="mb-4 text-lg">{ready ? "This property is no longer for sale." : "Loading…"}</p>{back}</div>;
+  const search = (useLocation().state as { search?: string } | null)?.search ?? "";
+  usePageTitle(sale?.name);
+  const back = <Link to={{ pathname: "/buy", search }} className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All properties</Link>;
+  if (!sale) return <div className="wrap py-14">{ready ? <h1 className="mb-4 font-display text-4xl leading-tight">This property is no longer for sale</h1> : <p className="mb-4 text-lg" role="status">Loading…</p>}{back}</div>;
   const facts = [["Price", money(sale.price)], ["Size", saleFacts(sale)], ["Ownership", TENURES[sale.tenure]], ["Place", sale.address]];
 
   return (

@@ -14,7 +14,7 @@ const Embed = ({ post }: { post: Post }) => {
   if (video) {
     return open
       ? <iframe className="aspect-video w-full rounded-3xl bg-secondary" src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1`} title={post.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-      : <button type="button" onClick={() => setOpen(true)} aria-label={`Play ${post.title}`} className="group grid aspect-video w-full place-items-center rounded-3xl bg-secondary text-secondary-foreground"><span className="flex flex-col items-center gap-3"><span className="grid h-16 w-16 place-items-center rounded-full bg-white text-black group-hover:bg-white/85"><Play className="ml-1 h-7 w-7 fill-current" aria-hidden /></span>Play from YouTube</span></button>;
+      : <button type="button" onClick={() => setOpen(true)} aria-label={`Play from YouTube: ${post.title}`} className="group grid aspect-video w-full place-items-center rounded-3xl bg-secondary text-secondary-foreground"><span className="flex flex-col items-center gap-3"><span className="grid h-16 w-16 place-items-center rounded-full bg-white text-black group-hover:bg-white/85"><Play className="ml-1 h-7 w-7 fill-current" aria-hidden /></span>Play from YouTube</span></button>;
   }
   if (tweet) {
     return open
