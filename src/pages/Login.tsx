@@ -68,7 +68,7 @@ const Login = () => {
           <div className="mt-6 space-y-6"><p className="text-lg" role="status">{sent}</p><Button variant="outline" className="h-11" onClick={() => { setSent(""); setMode("in"); }}>Back to sign in</Button></div>
         ) : (
           <>
-            {mode === "up" && <p className="mt-4 text-muted-foreground">Already renting, buying or building with us? Use the email address you gave us, and your home or account appears once you confirm it.</p>}
+            {mode === "up" && <p className="mt-4 text-muted-foreground">Already renting, buying or building with us? Use the email address you gave us, and your home or account appears once you confirm it. If you manage rented homes here, we charge commission on the rent you collect. The rate is on the Payments page.</p>}
             <form onSubmit={submit} className="mt-8 space-y-5">
               {mode !== "new" && <Field id="email" name="email" label="Email" type="email" autoComplete="email" required maxLength={120} />}
               {mode !== "forgot" && <Field key={mode} id="password" name="password" label={mode === "in" ? "Password" : "Password, at least 10 characters"} type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} minLength={mode === "in" ? undefined : 10} maxLength={72} required />}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Copy, FolderPlus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ const Planner = ({ plan, onChange, onSave }: PlannerProps) => {
             <h1 id="planner-title" className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[0.98]">
               Plan your house before you build it
             </h1>
-            <p className="max-w-[46ch] text-lg lg:mt-3">Set the size and finish. The model and the cost update as you go.</p>
+            <p className="max-w-[46ch] text-lg lg:mt-3">Set the size and finish. The model and the cost update as you go. Already have a plan? <Link to="/floor-plan" className="underline underline-offset-4">Turn it into a 3D house</Link>.</p>
             <div className="flex items-center justify-center py-2 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-5 max-lg:bg-[#c9cfd1] sm:max-lg:-mx-10 lg:flex-1 [@media(max-height:500px)]:static">
               <HouseModel
                 plan={plan}

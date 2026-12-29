@@ -1,5 +1,5 @@
 -- Live updates: tells people's open pages that something of theirs has changed, so they reload it at once.
--- Run after schema.sql and sales-and-accounts.sql. Safe to run again.
+-- Run last, after schema.sql, sales-and-accounts.sql and commission.sql. Safe to run again.
 --
 -- A message says only "changed". It never carries names or amounts. The page then asks for its data
 -- in the usual way, so the usual rules decide what each person may see.
@@ -32,8 +32,9 @@ declare
   emails text[];
   topics text[];
 begin
-  if tg_table_name in ('sales', 'purchases', 'accounts', 'entries', 'posts') then
-    topics := array['staff'];
+  if tg_table_name in ('sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions') then
+    -- Commission on a manager's own rent concerns that manager too
+    topics := array['staff', 'user:' || (r->>'payer_id')];
     emails := case tg_table_name
       when 'purchases' then array[r->>'email']
       when 'accounts' then array[r->>'email']
@@ -57,7 +58,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['sales', 'purchases', 'accounts', 'entries', 'posts', 'units', 'leases', 'payments', 'tickets', 'applications', 'messages'] loop
+  foreach t in array array['sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'units', 'leases', 'payments', 'tickets', 'applications', 'messages'] loop
     execute format('drop trigger if exists announce on public.%I', t);
     execute format('create trigger announce after insert or update or delete on public.%I for each row execute function private.announce()', t);
   end loop;

@@ -40,6 +40,8 @@ export interface Sale {
   checks: Checks;
   status: "available" | "offer" | "sold";
   listed: boolean;
+  /** Percent agreed with this seller, seen by staff only. Empty means the usual rate. */
+  commission?: number | null;
 }
 
 /** Ownership can change after a check, so an old one no longer counts */
@@ -124,6 +126,8 @@ export interface Entry {
   /** Supplier paid, or bank reference of a deposit */
   detail: string;
   amount: number;
+  /** Our fee on money out, on top of the amount. The client approves both together. */
+  fee?: number;
   date: string;
   status: "reported" | "confirmed" | "requested" | "approved" | "declined" | "paid";
   /** The day it was confirmed or paid */
@@ -131,9 +135,11 @@ export interface Entry {
   photo: Photo | null;
 }
 
+/** What the client's balance changes by */
+export const total = (e: Pick<Entry, "amount" | "fee">) => cents(e.amount + (e.fee ?? 0));
 const cents = (n: number) => Math.round(n * 100) / 100;
 export const funds = (entries: Entry[]) => {
-  const sum = (status: Entry["status"]) => cents(entries.filter((e) => e.status === status).reduce((t, e) => t + e.amount, 0));
+  const sum = (status: Entry["status"]) => cents(entries.filter((e) => e.status === status).reduce((t, e) => t + total(e), 0));
   const [paidIn, paidOut, approved] = [sum("confirmed"), sum("paid"), sum("approved")];
   const held = cents(paidIn - paidOut);
   return { paidIn, paidOut, held, approved, free: cents(held - approved), asked: sum("requested"), reported: sum("reported") };

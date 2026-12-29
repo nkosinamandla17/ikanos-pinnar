@@ -16,6 +16,7 @@ const NewsPost = page("/news/:postId", () => import("./pages/News").then((m) => 
 const Papers = page("/papers", () => import("./pages/Papers"));
 const Lawyers = page("/lawyers", () => import("./pages/Lawyers"));
 const Index = page("/planner", () => import("./pages/Index"));
+const FloorPlan = page("/floor-plan", () => import("./pages/FloorPlan"));
 const Directory = page("/directory", () => import("./pages/Companies"));
 const Tour = page("/tour/:unitId", () => import("./pages/Tour"));
 const Overview = page("/overview", () => import("./pages/Overview"));
@@ -26,6 +27,7 @@ const Payments = page("/payments", () => import("./pages/Payments"));
 const Messages = page("/messages", () => import("./pages/Messages"));
 const Sales = page("/sales", () => import("./pages/Sales"));
 const Funds = page("/funds", () => import("./pages/Funds"));
+const Commission = page("/commission", () => import("./pages/Commission"));
 const Account = page("/account", () => import("./pages/Account"));
 const Tenant = page("/tenant", () => import("./pages/Tenant"));
 
@@ -45,6 +47,7 @@ const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
           <Route path="/papers" element={<Papers />} />
           <Route path="/lawyers" element={<Lawyers />} />
           <Route path="/planner" element={<Index />} />
+          <Route path="/floor-plan" element={<FloorPlan />} />
           <Route path="/directory" element={<Directory />} />
           <Route path="/tour/:unitId" element={<Tour />} />
           <Route path="*" element={<NotFound />} />
@@ -59,6 +62,7 @@ const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
             <Route path="/messages" element={<Messages />} />
             <Route path="/sales" element={<StaffOnly><Sales /></StaffOnly>} />
             <Route path="/funds" element={<StaffOnly><Funds /></StaffOnly>} />
+            <Route path="/commission" element={<StaffOnly><Commission /></StaffOnly>} />
             <Route path="/account" element={<Account />} />
             <Route path="/tenant" element={<Tenant />} />
           </Route>

@@ -20,7 +20,7 @@ export interface Provider {
 /** When the websites, phone numbers and facts below were last checked */
 export const PROVIDERS_CHECKED = "2026-12-25";
 
-/** Real Zimbabwean companies. None of them pays to be here, and being listed isn't a recommendation. */
+/** Real Zimbabwean companies. Being listed isn't a recommendation. Those that have agreed to pay commission are recorded on the Commission page, not here. */
 export const PROVIDERS: Provider[] = [
   { id: "masimba", category: "builder", name: "Masimba Holdings", type: "Building and civil contractor", location: "Harare", specialties: ["Large buildings", "Roads", "Water", "Earthworks"], why: "Working since 1934 and listed on the Zimbabwe Stock Exchange.", site: "https://masimbagroup.com" },
   { id: "exodus", category: "builder", name: "Exodus & Company", type: "Housing and civil contractor", location: "Harare", specialties: ["Housing", "Commercial buildings", "Water and sewer", "Roads"], why: "Founded in 2007. One of five contractors on the Beitbridge-Harare-Chirundu highway.", site: "https://exodusandcompany.com" },

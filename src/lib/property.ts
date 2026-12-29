@@ -1,4 +1,5 @@
 import { addDays, addMonths, daysBetween, monthOf, showDate, today as now } from "@/lib/dates";
+import type { Commission, Job, Partner, Rate } from "@/lib/commission";
 import { money } from "@/lib/plan";
 import type { Post } from "@/lib/posts";
 import type { ClientAccount, Entry, Purchase, Sale } from "@/lib/sales";
@@ -120,6 +121,10 @@ export interface Portfolio {
   accounts: ClientAccount[];
   entries: Entry[];
   posts: Post[];
+  rates: Rate[];
+  partners: Partner[];
+  jobs: Job[];
+  commissions: Commission[];
 }
 
 export const newId = (prefix: string) => `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
@@ -177,11 +182,11 @@ export const renewalOutlook = (p: Portfolio, l: Lease, day = now()) => {
   const open = p.tickets.filter((t) => t.unitId === l.unitId && t.status !== "done").length;
   if (open) { score -= Math.min(24, open * 8); reasons.push(`${open} open ${open === 1 ? "repair" : "repairs"}`); }
   const rent = rentOn(l, day);
-  if (unit && rent > unit.rent) { score -= 15; reasons.push("pays above market rent"); }
-  if (unit && rent < unit.rent) { score += 10; reasons.push("pays below market rent"); }
+  if (unit && rent > unit.rent) { score -= 15; reasons.push("pays more than similar homes"); }
+  if (unit && rent < unit.rent) { score += 10; reasons.push("pays less than similar homes"); }
   if (daysBetween(leaseStart(l), day) >= 730) { score += 10; reasons.push("tenant for two years or more"); }
   score = clamp(score, 5, 95);
-  return { score, reasons, label: score >= 65 ? "Likely to renew" : score >= 45 ? "Could go either way" : "At risk of leaving" };
+  return { score, reasons, label: score >= 65 ? "Likely to stay" : score >= 45 ? "May stay or leave" : "May leave" };
 };
 
 export const lateCount = (p: Portfolio, l: Lease, day = now()) => {
@@ -318,11 +323,12 @@ export const answer = (message: string, p: Portfolio, l: Lease, day = now()): Re
 
 export const isPortfolio = (v: unknown): v is Portfolio => {
   const p = v as Portfolio;
-  const lists: (keyof Portfolio)[] = ["units", "leases", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts"];
+  const lists: (keyof Portfolio)[] = ["units", "leases", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions"];
   return !!p && typeof p === "object" && lists.every((k) => Array.isArray(p[k]) && (p[k] as unknown[]).every((x) => !!x && typeof x === "object")) &&
     p.units.every((u) => typeof u.id === "string" && typeof u.rent === "number" && !!u.room) &&
     p.leases.every((l) => Array.isArray(l.terms) && l.terms.length > 0) &&
     p.applications.every((a) => Array.isArray(a.done)) &&
     p.sales.every((s) => typeof s.price === "number" && !!s.checks) && p.purchases.every((x) => Array.isArray(x.done)) && p.entries.every((e) => typeof e.amount === "number") &&
+    p.rates.every((r) => typeof r.percent === "number") && p.commissions.every((c) => typeof c.amount === "number") &&
     p.sensors.every((s) => Array.isArray(s.readings) && s.readings.length > 3);
 };

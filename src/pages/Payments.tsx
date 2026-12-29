@@ -4,18 +4,21 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { percentOf, sumOf } from "@/lib/commission";
 import { monthOf, showDate, showMonth, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
 import { csv, isOverdue, lateCount, newId, type Payment } from "@/lib/property";
+import { cash } from "@/lib/sales";
 
 const Payments = () => {
-  const { data, add, update } = usePortfolio();
+  const { data, staff, add, update } = usePortfolio();
+  const commission = percentOf(data, "rent");
   const day = today();
   const months = [...new Set([monthOf(day), ...data.payments.map((p) => monthOf(p.due)), ...data.expenses.map((e) => monthOf(e.date))])].sort().reverse();
   const [month, setMonth] = useState(months[0]);
   const [adding, setAdding] = useState(false);
   const leaseOf = (p: Payment) => data.leases.find((l) => l.id === p.leaseId);
-  const unitName = (id?: string) => data.units.find((u) => u.id === id)?.name ?? "Removed unit";
+  const unitName = (id?: string) => data.units.find((u) => u.id === id)?.name ?? "Removed home";
   const rows = data.payments.filter((p) => monthOf(p.due) === month).sort((a, b) => Number(!!a.paidOn) - Number(!!b.paidOn));
   const owed = data.payments.filter((p) => isOverdue(p));
   const spent = [
@@ -40,9 +43,9 @@ const Payments = () => {
   };
   const exportCsv = () => {
     const lines = [
-      ["Date", "Type", "Unit", "Description", "Amount", "Paid on"],
+      ["Date", "Type", "Home", "Description", "Amount", "Paid on"],
       ...rows.map((p) => [p.due, "Rent", unitName(leaseOf(p)?.unitId), leaseOf(p)?.tenant ?? "", p.amount, p.paidOn ?? "Not paid"]),
-      ...spent.map((e) => [e.date, "Expense", "", e.label, -e.amount, e.date]),
+      ...spent.map((e) => [e.date, "Cost", "", e.label, -e.amount, e.date]),
     ];
     const url = URL.createObjectURL(new Blob(["\ufeff", csv(lines)], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: `ikanos-pinnah-${month}.csv` }).click();
@@ -54,19 +57,22 @@ const Payments = () => {
     const date = String(f.get("date"));
     if (!await add("expenses", { id: newId("e"), label: String(f.get("label")).trim(), amount: Number(f.get("amount")), date })) return;
     setMonth(monthOf(date));
-    toast("Expense added.");
+    toast("Cost added.");
     setAdding(false);
   };
 
   return (
     <>
-      <PageHead title={owed.length ? `${money(owed.reduce((s, p) => s + p.amount, 0))} overdue` : "No rent overdue"}>
-        Rent is charged on the 1st. Tenants pay you directly, by bank transfer for example. Record each payment when it reaches your account.
+      <PageHead title={owed.length ? `${money(owed.reduce((s, p) => s + p.amount, 0))} rent is late` : "No rent is late"}>
+        Rent is charged on the 1st. Tenants pay you directly, by bank transfer for example. When the money reaches your account, press Record payment.
       </PageHead>
       <div className="wrap pb-14">
+        {!staff && commission > 0 && (
+          <p className="mb-8 max-w-[70ch] rounded-2xl bg-card px-5 py-4 text-lg">Ikanós Pinnâh charges {commission}% commission on each rent payment you record. {sumOf(data.commissions, "due") > 0 ? <strong>You owe {cash(sumOf(data.commissions, "due"))} now.</strong> : "You owe nothing now."}</p>
+        )}
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <SelectField id="month" label="Month" className="w-56" value={month} onChange={setMonth}>{months.map((m) => <option key={m} value={m}>{showMonth(m)}</option>)}</SelectField>
-          <Button variant="outline" className="h-11" onClick={exportCsv}><Download /> Download report (CSV)</Button>
+          <Button variant="outline" className="h-11" onClick={exportCsv}><Download /> Download for Excel</Button>
         </div>
         <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Section title="Rent">
@@ -78,7 +84,7 @@ const Payments = () => {
                     <div>
                       <p><strong>{l?.tenant ?? "Former tenant"}</strong>, {unitName(l?.unitId)}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-2"><span className="tabular-nums">{money(p.amount)}</span>
-                        {p.paidOn ? <Tag tone="good">Paid {showDate(p.paidOn)}</Tag> : <Tag tone={isOverdue(p) ? "bad" : "warn"}>{isOverdue(p) ? "Overdue since" : "Due"} {showDate(p.due)}</Tag>}
+                        {p.paidOn ? <Tag tone="good">Paid {showDate(p.paidOn)}</Tag> : <Tag tone={isOverdue(p) ? "bad" : "warn"}>{isOverdue(p) ? "Late since" : "Due"} {showDate(p.due)}</Tag>}
                         {!p.paidOn && p.reportedOn && <Tag tone="neutral">Tenant says paid {showDate(p.reportedOn)}</Tag>}
                         {!p.paidOn && p.remindedOn && <span className="text-muted-foreground">Reminder copied {showDate(p.remindedOn)}</span>}
                       </p>
@@ -91,7 +97,7 @@ const Payments = () => {
             </Rows>
             {risky.length > 0 && <p className="mt-5 max-w-[60ch]"><strong>Likely to pay late again:</strong> {risky.map(({ l, late }) => `${l.tenant} (${late} late in six months)`).join(", ")}. A reminder before the 1st may help.</p>}
           </Section>
-          <Section title="Expenses" action={<Button variant="outline" className="h-11" onClick={() => setAdding(true)}><Plus /> Add</Button>}>
+          <Section title="Costs" action={<Button variant="outline" className="h-11" onClick={() => setAdding(true)}><Plus /> Add</Button>}>
             <Rows>
               {spent.map((e) => <Row key={e.id} className="grid-cols-[minmax(0,1fr)_auto]"><span>{e.label}</span><span className="tabular-nums">{money(e.amount)}</span></Row>)}
               <Row className="grid-cols-[minmax(0,1fr)_auto] font-semibold"><span>Total</span><span className="tabular-nums">{money(spent.reduce((s, e) => s + e.amount, 0))}</span></Row>
@@ -100,11 +106,11 @@ const Payments = () => {
         </div>
       </div>
       {adding && (
-        <Modal title="Add an expense" onClose={() => setAdding(false)}>
+        <Modal title="Add a cost" onClose={() => setAdding(false)}>
           <form onSubmit={addExpense} className="space-y-4">
             <Field id="label" name="label" label="What was it for?" required pattern=".*\S.*" maxLength={100} />
             <div className="grid grid-cols-2 gap-4"><Field id="amount" name="amount" label="Amount ($)" type="number" min={0.01} step="any" required /><Field id="date" name="date" label="Date" type="date" max={day} defaultValue={day} required /></div>
-            <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={() => setAdding(false)}>Cancel</Button><Button className="h-11">Add expense</Button></div>
+            <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={() => setAdding(false)}>Cancel</Button><Button className="h-11">Add cost</Button></div>
           </form>
         </Modal>
       )}

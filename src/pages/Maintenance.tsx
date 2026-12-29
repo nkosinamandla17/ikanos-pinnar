@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { Plus, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import TicketDialog, { PRIORITY_TONE, PinnedPhoto } from "@/components/TicketDialog";
+import TicketDialog, { PRIORITY_TONE, PRIORITY_WORD, PinnedPhoto } from "@/components/TicketDialog";
 import { Field, Modal, PageHead, Row, Rows, Section, Tag } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { addDays, showDate, today } from "@/lib/dates";
@@ -28,9 +29,9 @@ const Trace = ({ sensor, alert }: { sensor: Sensor; alert: boolean }) => {
 
 const Maintenance = () => {
   const { data, add, update } = usePortfolio();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!useLocation().state?.add);
   const [editing, setEditing] = useState<{ ticket: Ticket; step: "book" | "finish" | "photo" } | null>(null);
-  const unitName = (id: string) => data.units.find((u) => u.id === id)?.name ?? "Removed unit";
+  const unitName = (id: string) => data.units.find((u) => u.id === id)?.name ?? "Removed home";
   const open = data.tickets.filter((t) => t.status !== "done").sort((a, b) => ORDER[a.priority] - ORDER[b.priority] || (a.created < b.created ? -1 : 1));
   const done = data.tickets.filter((t) => t.status === "done").sort((a, b) => ((a.closed ?? "") < (b.closed ?? "") ? 1 : -1));
   const vendors = [...new Set(data.tickets.map((t) => t.vendor))].filter(Boolean);
@@ -41,7 +42,7 @@ const Maintenance = () => {
       id: newId("t"), unitId: s.unitId, title: `Inspect ${s.device.toLowerCase()}: ${s.metric.toLowerCase()} is ${latest.toFixed(1)} ${s.suffix}, usually ${usual.toFixed(1)}`,
       category: s.category, priority: "high", status: "new", source: "sensor", created: today(), vendor: "", visit: null, closed: null, cost: 0, photo: null,
     });
-    if (saved) toast("Inspection added to open repairs.");
+    if (saved) toast("Inspection added to your repairs.");
   };
   const book = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -55,21 +56,21 @@ const Maintenance = () => {
   const finish = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!await update("tickets", editing!.ticket.id, { status: "done", closed: today(), cost: Number(new FormData(e.currentTarget).get("cost")) })) return;
-    toast("Repair finished. Its cost is in this month's expenses.");
+    toast("Repair finished. Its cost is in this month's costs.");
     setEditing(null);
   };
 
   return (
     <>
-      <PageHead title={open.length ? `${open.length} open ${open.length === 1 ? "repair" : "repairs"}` : "No open repairs"} action={<Button size="lg" onClick={() => setAdding(true)}><Plus /> Add repair</Button>}>
-        Reports are sorted by urgency from the words people use, such as gas, sparks or leaking.
+      <PageHead title={open.length ? `${open.length} ${open.length === 1 ? "repair" : "repairs"} to do` : "No repairs to do"} action={<Button size="lg" onClick={() => setAdding(true)}><Plus /> Add repair</Button>}>
+        The most urgent ones are at the top. Book someone, then press Finish when the work is done.
       </PageHead>
       <div className="wrap space-y-14 pb-14">
-        <Section title="Open repairs">
+        <Section title="To do">
           <Rows>
             {open.map((t) => (
               <Row key={t.id} className="md:grid-cols-[6rem_minmax(0,1fr)_auto]">
-                <span><Tag tone={PRIORITY_TONE[t.priority]}>{t.priority}</Tag></span>
+                <span><Tag tone={PRIORITY_TONE[t.priority]}>{PRIORITY_WORD[t.priority]}</Tag></span>
                 <div>
                   <h3 className="text-lg font-semibold">{t.title}</h3>
                   <p className="text-muted-foreground">
@@ -86,7 +87,7 @@ const Maintenance = () => {
             {!open.length && <Row>Everything is fixed.</Row>}
           </Rows>
         </Section>
-        {checked.length > 0 && <Section title="Equipment sensors" note="Compares the last three days with the days before. These readings are simulated until real devices are connected.">
+        {checked.length > 0 && <Section title="Meters and sensors" note="Compares the last three days with the days before. These readings are simulated until real devices are connected.">
           <Rows>
             {checked.map(({ sensor: s, usual, latest, alert }) => {
               const listed = open.some((t) => t.source === "sensor" && t.unitId === s.unitId && t.category === s.category);

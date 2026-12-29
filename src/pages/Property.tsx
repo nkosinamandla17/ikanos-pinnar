@@ -89,7 +89,7 @@ const Property = () => {
             </ol>
           </Section>
           <Section title="Budget for more than the price">
-            <p className="max-w-[60ch] text-lg">Buyers also pay stamp duty and the conveyancer's fee. Rates differ by price and change, so ask your conveyancer for a written quote before you agree a price.</p>
+            <p className="max-w-[60ch] text-lg">Buyers also pay stamp duty and the conveyancer's fee. Rates differ by price and change, so ask your conveyancer for a written quote before you agree a price. Our commission comes from the seller, not from you.</p>
             <p className="mt-5 flex flex-wrap gap-2">
               <Button asChild variant="outline" className="h-11"><Link to={`/papers?for=${sale.kind}`}>Papers you need</Link></Button>
               {sale.kind === "stand" && <Button asChild variant="outline" className="h-11"><Link to="/planner">Plan a house for it</Link></Button>}

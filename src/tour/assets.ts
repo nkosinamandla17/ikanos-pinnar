@@ -312,9 +312,16 @@ export const solid = (geometry: THREE.BufferGeometry, material: THREE.Material, 
 export const block = (w: number, h: number, d: number, material: THREE.Material, x = 0, y = 0, z = 0, edge = 0.03) =>
   solid(layFeet(new RoundedBoxGeometry(w, h, d, 2, Math.min(edge, w / 2.1, h / 2.1, d / 2.1)), [w, h, d]), material, x, y + h / 2, z);
 
+let folds = [36, 6];
+/** Makes something with plainer cloth and padding, for when it's seen from far away */
+export const plainly = <T,>(make: () => T): T => {
+  folds = [10, 3];
+  try { return make(); } finally { folds = [36, 6]; }
+};
+
 /** Cloth and padding: a box whose points are moved by `shape`, given -1 to 1 along each side */
 export const soft = (w: number, h: number, d: number, material: THREE.Material, shape: (a: number, b: number, c: number) => [number, number, number], x = 0, y = 0, z = 0) => {
-  const box = new THREE.BoxGeometry(2, 2, 2, 36, 6, 36);
+  const box = new THREE.BoxGeometry(2, 2, 2, folds[0], folds[1], folds[0]);
   box.deleteAttribute("uv");
   box.deleteAttribute("normal");
   const geometry = mergeVertices(box);

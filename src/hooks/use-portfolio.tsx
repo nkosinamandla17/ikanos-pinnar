@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { STARTER_POSTS } from "@/data/news";
 import { samplePortfolio } from "@/data/seed";
 import { useStored } from "@/hooks/use-stored";
+import { withCommissions, withHistory, type Job } from "@/lib/commission";
 import { today } from "@/lib/dates";
 import { newestFirst, type Post } from "@/lib/posts";
 import { acceptOffer, isPortfolio, leaseFor, newId, withRent, type Application, type Portfolio, type Ticket, type Unit } from "@/lib/property";
@@ -15,6 +16,7 @@ type ListKey = keyof Portfolio;
 export type Applicant = Pick<Application, "unitId" | "name" | "email" | "income" | "credit" | "late">;
 export type Buyer = Pick<Purchase, "saleId" | "name" | "email" | "phone" | "amount" | "funding" | "message">;
 export type AccountRequest = Pick<ClientAccount, "client" | "country" | "purpose" | "title" | "place" | "budget"> & { email: string };
+export type ServiceRequest = Pick<Job, "providerId" | "name" | "email" | "phone" | "place" | "need">;
 export type Deposit = Pick<Entry, "amount" | "date" | "detail">;
 
 /** Every change answers true once it is saved, or false after telling the person what went wrong. */
@@ -35,6 +37,8 @@ interface Store {
   forSale: Sale[];
   /** News, videos and posts from X, newest first */
   posts: Post[];
+  /** Ids of the companies that pay us commission, so visitors can be told */
+  partners: string[];
   /** Works for the company: may sell property and look after client money */
   staff: boolean;
   add: <K extends ListKey>(key: K, row: Portfolio[K][number]) => Promise<boolean>;
@@ -45,6 +49,7 @@ interface Store {
   answerOffer: (leaseId: string, accept: boolean) => Promise<boolean>;
   writeToManager: (leaseId: string, body: string) => Promise<boolean>;
   makeOffer: (b: Buyer) => Promise<boolean>;
+  requestService: (r: ServiceRequest) => Promise<boolean>;
   requestAccount: (a: AccountRequest) => Promise<boolean>;
   reportDeposit: (accountId: string, d: Deposit) => Promise<boolean>;
   answerSpending: (entryId: string, accept: boolean) => Promise<boolean>;
@@ -59,10 +64,10 @@ const Context = createContext<Store | null>(null);
 /** Demo data saved by earlier versions is carried over, with samples for what they didn't have */
 const firstData = () => {
   try {
-    const saved = JSON.parse(localStorage.getItem("ikainos-portfolio-4") ?? localStorage.getItem("ikainos-portfolio-3") ?? localStorage.getItem("ikainos-portfolio") ?? "null");
-    const { sales, purchases, accounts, entries } = samplePortfolio();
-    const old: unknown = { messages: [], posts: [], sales, purchases, accounts, entries, ...saved };
-    if (isPortfolio(old)) return { ...old, units: old.units.map((u) => ({ listed: true, ...u })) };
+    const saved = JSON.parse(localStorage.getItem("ikainos-portfolio-5") ?? localStorage.getItem("ikainos-portfolio-4") ?? localStorage.getItem("ikainos-portfolio-3") ?? localStorage.getItem("ikainos-portfolio") ?? "null");
+    const { sales, purchases, accounts, entries, rates, partners, jobs } = samplePortfolio();
+    const old: unknown = { messages: [], posts: [], sales, purchases, accounts, entries, rates, partners, jobs, commissions: [], ...saved };
+    if (isPortfolio(old)) return withHistory({ ...old, units: old.units.map((u) => ({ listed: true, ...u })) });
   } catch {
     // Unreadable: start from the sample.
   }
@@ -90,10 +95,11 @@ const DemoProvider = ({ children }: { children: ReactNode }) => {
   }, [setData]);
 
   const store = useMemo<Store>(() => {
-    const change = async (edit: (p: Portfolio) => Portfolio) => { setData((d) => edit(withRent(d))); return true; };
+    const change = async (edit: (p: Portfolio) => Portfolio) => { setData((d) => withCommissions(edit(withRent(d)))); return true; };
     const add: Store["add"] = (key, row) => change((p) => ({ ...p, [key]: [row, ...p[key]] }));
     return {
       live: false, ready: true, user: null, instant: true, staff: true, data, home: data, add,
+      partners: data.partners.filter((c) => c.active).map((c) => c.id),
       forSale: data.sales.filter((s) => s.listed && s.status !== "sold"),
       posts: newestFirst([...data.posts.filter((p) => p.published), ...STARTER_POSTS]),
       listings: data.units.filter((u) => u.listed && !leaseFor(data, u.id)),
@@ -109,6 +115,7 @@ const DemoProvider = ({ children }: { children: ReactNode }) => {
       })),
       writeToManager: (leaseId, body) => add("messages", { id: newId("m"), leaseId, sender: "tenant", body, sent: new Date().toISOString() }),
       makeOffer: (b) => add("purchases", { ...b, id: newId("p"), created: today(), status: "new", done: [] }),
+      requestService: (r) => add("jobs", { ...r, id: newId("j"), created: today(), status: "new", price: null }),
       requestAccount: (a) => add("accounts", { ...a, id: newId("c"), stage: 0, status: "requested", created: today() }),
       reportDeposit: (accountId, d) => add("entries", { ...d, id: newId("n"), accountId, kind: "in", label: "Deposit", status: "reported", settled: null, photo: null }),
       answerSpending: (id, accept) => change((p) => ({ ...p, entries: p.entries.map((e) => (e.id === id && e.status === "requested" ? { ...e, status: accept ? "approved" : "declined" } : e)) })),
@@ -148,7 +155,7 @@ const explain = (error: unknown) => {
 
 const LiveProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [state, setState] = useState<{ owner: string | null | undefined; data: Portfolio; home: Portfolio; listings: Unit[]; forSale: Sale[]; posts: Post[]; staff: boolean }>({ owner: undefined, data: EMPTY, home: EMPTY, listings: [], forSale: [], posts: STARTER_POSTS, staff: false });
+  const [state, setState] = useState<{ owner: string | null | undefined; data: Portfolio; home: Portfolio; listings: Unit[]; forSale: Sale[]; posts: Post[]; partners: string[]; staff: boolean }>({ owner: undefined, data: EMPTY, home: EMPTY, listings: [], forSale: [], posts: STARTER_POSTS, partners: [], staff: false });
   const version = useRef(0);
   const warned = useRef(false);
   const userId = user === undefined ? undefined : user?.id ?? null;
@@ -165,6 +172,7 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
       const listings = (await call("listings") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), listed: true }) as unknown as Unit);
       const forSale = (await call("sale_listings") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), listed: true }) as unknown as Sale);
       const posts = newestFirst([...(await call("news_posts") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), published: true }) as unknown as Post), ...STARTER_POSTS]);
+      const partners = (await call("partner_list") as { id: string }[]).map((c) => c.id);
       let [data, home, staff] = [EMPTY, EMPTY, false];
       if (userId) {
         await call("charge_rent");
@@ -174,7 +182,7 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
         staff = isStaff === true;
       }
       // A newer load or a change made meanwhile wins over this one
-      if (mine === version.current) setState({ owner: userId, data, home, listings, forSale, posts, staff });
+      if (mine === version.current) setState({ owner: userId, data, home, listings, forSale, posts, partners, staff });
       warned.current = false;
     } catch {
       if (!warned.current) toast.error("Couldn't load the latest data. Trying again shortly.");
@@ -224,7 +232,7 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
     };
     const done = async (query: PromiseLike<{ error: unknown }>) => { const { error } = await query; if (error) throw error; };
     return {
-      live: true, ready: userId !== undefined && state.owner === userId, user: user ?? null, instant, data: current.data, home: current.home, listings: state.listings, forSale: state.forSale, posts: state.posts, staff: current.staff,
+      live: true, ready: userId !== undefined && state.owner === userId, user: user ?? null, instant, data: current.data, home: current.home, listings: state.listings, forSale: state.forSale, posts: state.posts, partners: state.partners, staff: current.staff,
       add: (key, row) => save(() => done(db.from(key).insert(toRow(row)))),
       update: (key, id, change) => save(async () => {
         const { data, error } = await db.from(key).update(toRow(change)).eq("id", id).select("id");
@@ -237,6 +245,7 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
       answerOffer: (lease, accept) => save(() => call("tenant_answer_offer", { p_lease: lease, p_accept: accept })),
       writeToManager: (lease, body) => save(() => call("tenant_send_message", { p_lease: lease, p_body: body })),
       makeOffer: (b) => save(() => call("make_offer", { p_sale: b.saleId, p_name: b.name, p_email: b.email, p_phone: b.phone, p_amount: b.amount, p_funding: b.funding, p_message: b.message })),
+      requestService: (r) => save(() => call("request_service", { p_provider: r.providerId, p_name: r.name, p_email: r.email, p_phone: r.phone, p_place: r.place, p_need: r.need })),
       requestAccount: (a) => save(() => call("client_request_account", { p_client: a.client, p_country: a.country, p_purpose: a.purpose, p_title: a.title, p_place: a.place, p_budget: a.budget })),
       reportDeposit: (account, d) => save(() => call("client_report_deposit", { p_account: account, p_amount: d.amount, p_date: d.date, p_detail: d.detail })),
       answerSpending: (entry, accept) => save(() => call("client_answer_spending", { p_entry: entry, p_accept: accept })),

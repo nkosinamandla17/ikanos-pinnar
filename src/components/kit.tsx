@@ -27,7 +27,7 @@ export const Section = ({ title, note, action, className, children }: { title: s
   </section>
 );
 
-const TONES = {
+export const TONES = {
   neutral: "bg-muted text-foreground",
   good: "bg-[#dcefdf] text-[#14532d]",
   warn: "bg-[#fde9c4] text-[#6b3d00]",

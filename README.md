@@ -1,6 +1,6 @@
 # Ikanós Pinnâh
 
-Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: units, leases, applications, repairs, rent, messages, sales, client funds, a tenant page and a house planner.
+Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: units, leases, applications, repairs, rent, messages, sales, client funds, a tenant page, a house planner, and a page that turns an uploaded floor plan into a 3D house.
 
 Run `npm install`, then `npm run dev`, and open http://localhost:8080.
 
@@ -11,7 +11,7 @@ Without a database connected, the app runs as a **demo**: made-up data, no login
 ### 1. Database and logins (Supabase)
 
 1. Create an account and a new project at https://supabase.com. Pick the region nearest your tenants.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, and last `supabase/realtime.sql`. The app needs the first two. The third makes changes show at once, instead of within 20 seconds.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, `supabase/commission.sql` and last `supabase/realtime.sql`. The app needs the first three. The last makes changes show at once, instead of within 20 seconds.
 3. Under **Authentication**, keep **Confirm email** switched on. Tenants are matched to their home by confirmed email, so turning it off would let anyone claim a home.
 4. Copy `.env.example` to `.env.local`. Fill in the project URL and the **publishable** (anon) key from the project's API settings. Never use the secret or service_role key.
 5. Restart `npm run dev`, create your account, and add your first unit.
@@ -55,15 +55,34 @@ The site is at https://pinnar.ultrajoybooking.com, in the Vercel project `ikaino
 - Holding other people's money is regulated. Ask a Zimbabwean lawyer and the Estate Agents Council about registration, a separate trust account and audits before you accept any.
 - Compare the "held for clients" total on the Client funds page with the trust account's bank statement regularly.
 
+### 5. Before charging commission
+
+The Commission page (staff only) works out what the company is owed. The database adds each line itself, at the rate of that day, when:
+
+- every step of a **sale** is done: from the seller. Set a different rate on the property if you agreed one.
+- a **rent** payment is recorded as paid: from the landlord, or from the manager if it isn't one of the company's own homes.
+- a **builder, supplier or agent** is hired after a request through the site: from the company, once its agreement is recorded.
+- a **client's payment** is made: a fee on top, which the client approves together with the payment.
+
+Rates start at 5% for sales, 10% for rent, 5% for companies and 5% for client payments. Change them on the page. It doesn't take payments, and it only knows about money people record.
+
+Settle these before you charge anyone:
+
+- **Lawyers can't pay you.** They may not share fees with anyone who isn't a lawyer (Statutory Instrument 37 of 2018, section 3(12) and (13)). The database refuses an agreement with a law firm.
+- **Selling or letting property for a commission is estate agents' work.** Ask the Estate Agents Council whether the company must be registered first, and whether an agent may share commission with it.
+- **Get each agreement in writing**: sellers, landlords, managers, companies and clients.
+- **Say who pays you.** The site marks companies that pay commission, and clients see your fee before they approve it. Keep it that way.
+- Ask an accountant whether to add VAT.
+
 ## Who can see what
 
-- **Managers** can read and change only what they own.
+- **Managers** can read and change only what they own, and see the commission they owe.
 - **Tenants** see their own home, rent, repairs and messages. They can say they have paid, but only the manager can record it.
-- **Staff** share property for sale, offers and client accounts. They can ask to spend a client's money, but not approve it.
+- **Staff** share property for sale, offers and client accounts. They can ask to spend a client's money, but not approve it. They also see all commission, including the unit, month and amount of rent other managers record.
 - **Clients** see their own accounts and offers. Only they can approve spending. Payments can't be more than the money held, and lines can't be edited or deleted.
-- **Visitors** see advertised homes and property for sale, and can apply or make an offer.
+- **Visitors** see advertised homes and property for sale, and can apply, make an offer or ask for a company. They see which companies pay commission, but not how much.
 
-The database enforces this, not just the pages. See the top of `supabase/schema.sql` and `supabase/sales-and-accounts.sql`.
+The database enforces this, not just the pages. See the top of `supabase/schema.sql`, `supabase/sales-and-accounts.sql` and `supabase/commission.sql`.
 
 ## Where things are
 
@@ -76,6 +95,8 @@ The database enforces this, not just the pages. See the top of `supabase/schema.
 - `src/data/papers.ts`: the checklists for buying and building. Laws are changing, so recheck them often and update `PAPERS_CHECKED`
 - `src/data/news.ts`: the news and videos the site starts with. Staff add more on the News page by pasting a link from YouTube or X
 - `src/lib/sales.ts`: property checks, buying steps and client balances
+- `src/lib/commission.ts`: what earns commission. `supabase/commission.sql` does the same for the real database, so change both
+- `src/pages/FloorPlan.tsx`: turns an uploaded floor plan into a 3D house. `src/lib/read-plan.ts` finds the walls, doors and windows, `src/lib/open-plan.ts` opens pictures and PDFs, and `src/tour/plan-house.ts` builds the house. Everything happens in the visitor's browser. The files in `public/pdf/` come from pdf.js, so copy them again when it is updated
 - `src/lib/plan.ts`: house planner build costs in US dollars per square metre
 
 ## Not included yet

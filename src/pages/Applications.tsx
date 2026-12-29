@@ -52,12 +52,12 @@ const Applications = () => {
 
   return (
     <>
-      <PageHead title="Applications">
-        Scores use income, credit and rent history only. They never approve or decline anyone: you do.
+      <PageHead title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? "person wants" : "people want"} to rent` : "Nobody is waiting for an answer"}>
+        The score out of 100 comes from their income, credit and rent history. It's only a guide: you decide.
       </PageHead>
       <div className="wrap space-y-14 pb-14">
         <Section title="To decide">
-          {!waiting.length && <p className="text-muted-foreground">No applications waiting. People can apply from the tour of any unit you advertise.</p>}
+          {!waiting.length && <p className="text-muted-foreground">No applications waiting. People can apply from the tour of any home you advertise.</p>}
           <ul className="grid gap-6 lg:grid-cols-2">
             {waiting.map((a) => {
               const s = screen(a, rentOf(a));
@@ -104,7 +104,7 @@ const Applications = () => {
                     </li>
                   </ul>
                   <Button className="mt-auto h-11" disabled={!ready || taken} onClick={() => moveIn(a)}>Move in today</Button>
-                  {taken && <p className="mt-2 text-sm">{unitOf(a)?.name} is already let.</p>}
+                  {taken && <p className="mt-2 text-sm">{unitOf(a)?.name} already has a tenant.</p>}
                 </li>
               );
             })}
@@ -116,7 +116,7 @@ const Applications = () => {
           </Section>
         )}
       </div>
-      {signing && <SignDialog app={signing} rent={rentOf(signing)} unitName={unitOf(signing)?.name ?? "Unit"} onClose={() => setSigning(null)} />}
+      {signing && <SignDialog app={signing} rent={rentOf(signing)} unitName={unitOf(signing)?.name ?? "Home"} onClose={() => setSigning(null)} />}
     </>
   );
 };

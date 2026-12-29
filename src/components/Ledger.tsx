@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Row, Rows, Section, Tag, type Tone } from "@/components/kit";
 import { showDate } from "@/lib/dates";
 import { csv } from "@/lib/property";
-import { STAGES, cash, entriesOf, funds, type ClientAccount, type Entry } from "@/lib/sales";
+import { STAGES, cash, entriesOf, funds, total, type ClientAccount, type Entry } from "@/lib/sales";
 
 const STATUS: Record<Entry["status"], [Tone, string]> = {
   reported: ["warn", "Sent, not confirmed yet"], confirmed: ["good", "Received"],
@@ -43,14 +43,14 @@ export const Stages = ({ account: { purpose, stage } }: { account: ClientAccount
 export const Ledger = ({ account, entries, action }: { account: ClientAccount; entries: Entry[]; action: (e: Entry) => ReactNode }) => {
   const list = entriesOf(entries, account.id);
   const save = () => {
-    const lines = [["Date", "Settled", "Description", "Details", "In (US$)", "Out (US$)", "Status"],
-      ...list.map((e) => [e.date, e.settled ?? "", e.label, e.detail, e.kind === "in" ? e.amount : "", e.kind === "out" ? e.amount : "", STATUS[e.status][1]])];
+    const lines = [["Date", "Settled", "Description", "Details", "In (US$)", "Out (US$)", "Our fee, included (US$)", "Status"],
+      ...list.map((e) => [e.date, e.settled ?? "", e.label, e.detail, e.kind === "in" ? e.amount : "", e.kind === "out" ? total(e) : "", e.fee || "", STATUS[e.status][1]])];
     const url = URL.createObjectURL(new Blob(["\ufeff", csv(lines)], { type: "text/csv" }));
     Object.assign(document.createElement("a"), { href: url, download: `ikanos-pinnah-${account.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <Section title="Money in and out" action={list.length > 0 && <Button variant="outline" className="h-11" onClick={save}><Download /> Download statement (CSV)</Button>}>
+    <Section title="Money in and out" action={list.length > 0 && <Button variant="outline" className="h-11" onClick={save}><Download /> Download for Excel</Button>}>
       <Rows>
         {list.map((e) => {
           const [tone, text] = STATUS[e.status];
@@ -58,10 +58,10 @@ export const Ledger = ({ account, entries, action }: { account: ClientAccount; e
             <Row key={e.id} className="md:grid-cols-[minmax(0,1fr)_auto_auto]">
               <div>
                 <p><strong>{e.label}</strong>{e.detail && `, ${e.detail}`}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-2"><Tag tone={tone}>{text}</Tag><span className="text-muted-foreground">{showDate(e.settled ?? e.date)}</span></p>
+                <p className="mt-1 flex flex-wrap items-center gap-2"><Tag tone={tone}>{text}</Tag><span className="text-muted-foreground">{showDate(e.settled ?? e.date)}{!!e.fee && `. Includes our fee of ${cash(e.fee)}`}</span></p>
                 {e.photo && <details className="mt-2"><summary className="min-h-9 cursor-pointer underline underline-offset-4">See the photo or receipt</summary><img src={e.photo.src} alt={`For ${e.label}`} className="mt-2 max-h-96 rounded-xl" /></details>}
               </div>
-              <p className={`text-xl font-semibold tabular-nums ${e.status === "declined" ? "line-through" : ""}`}>{e.kind === "in" ? "+" : "−"}{cash(e.amount)}</p>
+              <p className={`text-xl font-semibold tabular-nums ${e.status === "declined" ? "line-through" : ""}`}>{e.kind === "in" ? "+" : "−"}{cash(total(e))}</p>
               <div className="flex gap-2 md:min-w-48 md:justify-end">{action(e)}</div>
             </Row>
           );

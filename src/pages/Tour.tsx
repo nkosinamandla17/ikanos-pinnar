@@ -33,7 +33,7 @@ const ApplyDialog = ({ unitId, onClose }: { unitId: string; onClose: () => void 
     onClose();
   };
   return (
-    <Modal title="Apply for this unit" note={live ? "Your details go only to the manager of this home, who uses them to decide on your application." : "Demo form: use made-up details. They're saved in this browser only."} onClose={onClose}>
+    <Modal title="Apply for this home" note={live ? "Your details go only to the manager of this home, who uses them to decide on your application." : "Demo form: use made-up details. They're saved in this browser only."} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <Field id="apply-name" name="name" label="Full name" required pattern=".*\S.*" maxLength={80} />
         <Field id="apply-email" name="email" label="Email" type="email" required maxLength={120} />
@@ -67,7 +67,7 @@ const Tour = () => {
 
   if (!ready && !unit) return <p className="wrap py-20 text-lg" role="status">Loading the tour…</p>;
   if (!rooms.length || !name) {
-    return <PageHead title="This tour isn't available" action={<Button asChild size="lg"><Link to="/#homes">See homes to rent</Link></Button>}>The link may be incomplete, or the unit has been removed.</PageHead>;
+    return <PageHead title="This tour isn't available" action={<Button asChild size="lg"><Link to="/#homes">See homes to rent</Link></Button>}>The link may be incomplete, or the home has been removed.</PageHead>;
   }
   return <Home key={`${unitId}${hash}`} name={name} rooms={rooms} shared={shared} rent={unit?.rent} applyTo={listings.some((u) => u.id === unitId) ? unitId : undefined} />;
 };
@@ -201,7 +201,7 @@ const Studio = ({ name, place, rooms, start, rent, applyTo, onLeave }: StudioPro
       <PageHead title={`Look around ${name}`} action={
         <>
           <Button size="lg" className="px-5" onClick={share}><Share2 /> Share tour</Button>
-          {applyTo && <Button size="lg" variant="outline" className="px-5" onClick={() => setApplying(true)}>Apply for this unit</Button>}
+          {applyTo && <Button size="lg" variant="outline" className="px-5" onClick={() => setApplying(true)}>Apply for this home</Button>}
         </>
       }>
         {place.label}, {showLength(room.w)} by {showLength(room.d)}, {showLength(room.h)} high{place.estimated ? " (estimated, not measured)" : ""}.{rent ? ` ${money(rent)} a month.` : ""} Furniture is shown at real size. Everything in the room is a design idea, not a photo of this home.

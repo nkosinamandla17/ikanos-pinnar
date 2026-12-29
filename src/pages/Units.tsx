@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Box, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ const AddUnit = ({ onClose }: { onClose: () => void }) => {
     onClose();
   };
   return (
-    <Modal title="Add a unit" note="These sizes build the 3D tour. You can enter the other rooms' sizes afterwards." onClose={onClose}>
+    <Modal title="Add a home" note="These sizes build the 3D tour. You can enter the other rooms' sizes afterwards." onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <Field id="name" name="name" label="Name" required maxLength={60} pattern=".*\S.*" />
         <Field id="address" name="address" label="Address" required maxLength={120} />
@@ -49,7 +49,7 @@ const AddUnit = ({ onClose }: { onClose: () => void }) => {
           </div>
         </fieldset>
         <label className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" name="listed" defaultChecked className="h-5 w-5 accent-secondary" />Advertise it on the home page while it's empty</label>
-        <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button className="h-11">Add unit</Button></div>
+        <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button className="h-11">Add home</Button></div>
       </form>
     </Modal>
   );
@@ -116,7 +116,7 @@ const OfferDialog = ({ lease, onClose }: { lease: Lease; onClose: () => void }) 
     onClose();
   };
   return (
-    <Modal title={`Renew ${lease.tenant}`} onClose={onClose} note={`Rent is ${money(rentOn(lease, today()))} now and similar units ask ${money(unit?.rent ?? 0)}. The suggestion moves towards that by 5% at most.`}>
+    <Modal title={`Renew ${lease.tenant}`} onClose={onClose} note={`Rent is ${money(rentOn(lease, today()))} now and similar homes ask ${money(unit?.rent ?? 0)}. The suggestion moves towards that by 5% at most.`}>
       <form onSubmit={submit} className="space-y-4">
         <p><strong>{outlook.label}.</strong> {outlook.reasons.length ? `Based on: ${outlook.reasons.join(", ")}.` : ""}</p>
         <div className="grid grid-cols-2 gap-4">
@@ -162,7 +162,7 @@ const Units = () => {
   const { data, update } = usePortfolio();
   const [letting, setLetting] = useState<Unit | null>(null);
   const [filter, setFilter] = useState<"all" | "let" | "empty">("all");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!useLocation().state?.add);
   const [measuring, setMeasuring] = useState<Unit | null>(null);
   const [renewing, setRenewing] = useState<Lease | null>(null);
   const day = today();
@@ -170,11 +170,11 @@ const Units = () => {
 
   return (
     <>
-      <PageHead title="Units and leases" action={<Button size="lg" onClick={() => setAdding(true)}><Plus /> Add unit</Button>}>
-        Open a tour to furnish a room, try finishes and share it with someone who wants to see it.
+      <PageHead title="Homes and tenants" action={<Button size="lg" onClick={() => setAdding(true)}><Plus /> Add a home</Button>}>
+        Every home you look after, who lives there and what they pay. Open the 3D tour to show a home to someone.
       </PageHead>
       <div className="wrap pb-14">
-        <div className="mb-8 max-w-sm"><Choice legend="Show" name="unit-filter" value={filter} onChange={(v) => setFilter(v)} options={[{ value: "all", label: "All" }, { value: "let", label: "Let" }, { value: "empty", label: "Empty" }]} /></div>
+        <div className="mb-8 max-w-sm"><Choice legend="Show" name="unit-filter" value={filter} onChange={(v) => setFilter(v)} options={[{ value: "all", label: "All" }, { value: "let", label: "With a tenant" }, { value: "empty", label: "Empty" }]} /></div>
         <Rows>
           {rows.map(({ unit, lease }) => {
             const left = lease && daysBetween(day, leaseEnd(lease));
@@ -189,27 +189,27 @@ const Units = () => {
                   <div>
                     <p><strong>{lease.tenant}</strong>, {money(rentOn(lease, day))} a month {leaseStart(lease) > day ? `from ${showDate(leaseStart(lease))}` : `until ${showDate(leaseEnd(lease))}`}</p>
                     <p className="mt-1 flex flex-wrap gap-2">
-                      {left <= 90 && <Tag tone="warn">{left} days left</Tag>}
+                      {left <= 90 && <Tag tone="warn">Lease ends in {left} days</Tag>}
                       <Tag tone={outlook.score >= 65 ? "good" : outlook.score >= 45 ? "warn" : "bad"}>{outlook.label}</Tag>
                       {lease.offer && <Tag tone={lease.offer.status === "declined" ? "bad" : "neutral"}>Offer {lease.offer.status}, {money(lease.offer.rent)}</Tag>}
                     </p>
                   </div>
                 ) : (
                   <div>
-                    <p><Tag tone="bad">Empty</Tag> <span className="ml-1">Asking {money(unit.rent)} a month</span></p>
+                    <p><Tag tone="warn">Empty</Tag> <span className="ml-1">Asking {money(unit.rent)} a month</span></p>
                     <label className="mt-1 inline-flex min-h-12 lg:min-h-9 cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-secondary" checked={!!unit.listed} onChange={(e) => update("units", unit.id, { listed: e.target.checked })} />Advertised on the home page</label>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2 md:w-[23rem] md:justify-end">
                   {!lease && <Button variant="outline" className="h-11" onClick={() => setLetting(unit)}>Add tenant</Button>}
-                  {lease && <Button variant="outline" className="h-11" onClick={() => setRenewing(lease)}>{lease.offer ? "New offer" : "Offer renewal"}</Button>}
+                  {lease && <Button variant="outline" className="h-11" onClick={() => setRenewing(lease)}>{lease.offer ? "New offer" : "Renew lease"}</Button>}
                   <Button variant="outline" className="h-11" aria-label={`Rooms of ${unit.name}`} onClick={() => setMeasuring(unit)}>Rooms</Button>
                   <Button asChild variant="secondary" className="h-11"><Link to={`/tour/${unit.id}`} aria-label={`3D tour of ${unit.name}`}><Box /> 3D tour</Link></Button>
                 </div>
               </Row>
             );
           })}
-          {!rows.length && <Row>{data.units.length ? "No units here." : "No units yet. Add your first one to start."}</Row>}
+          {!rows.length && <Row>{data.units.length ? "No homes here." : "No homes yet. Add your first one to start."}</Row>}
         </Rows>
       </div>
       {adding && <AddUnit onClose={() => setAdding(false)} />}

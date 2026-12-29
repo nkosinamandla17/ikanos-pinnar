@@ -15,7 +15,7 @@ const PITCH = 0.55;
 /** How far balconies and the flat roof reach out at the front */
 const REACH = 5;
 
-const WALL_FINISH = {
+export const WALL_FINISH = {
   render: () => scanned("render", { color: "#f4f1ea", roughness: 0.95, relief: 0.8 }),
   brick: () => scanned("brick", { until: "#8f4a38", color: "#ffd9cc", roughness: 1 }),
   timber: () => scanned("timber", { until: "#a86a35", color: "#f2dcc4", roughness: 0.85 }),
@@ -23,10 +23,10 @@ const WALL_FINISH = {
   charcoal: () => scanned("render", { color: "#34373b", roughness: 0.85, relief: 0.6 }),
 };
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 
 /** A sloped slab with real thickness. Its first two points run along the eave, so tiles follow the slope. */
-const slab = (points: V3[], thick: number, top: THREE.Material, edge: THREE.Material) => {
+export const slab = (points: V3[], thick: number, top: THREE.Material, edge: THREE.Material) => {
   const p = points.map((v) => new THREE.Vector3(...v));
   const along = p[1].clone().sub(p[0]).normalize();
   let normal = along.clone().cross(p[2].clone().sub(p[0])).normalize();
@@ -55,7 +55,7 @@ type Box = [w: number, h: number, d: number, x: number, y: number, z: number];
 
 let roomPicture: THREE.CanvasTexture | undefined;
 /** What you see through a window: curtains, a lit ceiling and the shape of a room */
-const interior = () => {
+export const interior = () => {
   if (roomPicture) return roomPicture;
   const [w, h] = [256, 192];
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
@@ -74,18 +74,21 @@ const interior = () => {
 };
 
 /** Collects shapes that share a material, so hundreds of parts cost only a few draws */
-const collector = () => {
+export const collector = () => {
   const lists = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const add = (material: THREE.Material, geometry: THREE.BufferGeometry, place?: THREE.Matrix4) => {
     if (place) geometry.applyMatrix4(place);
-    lists.set(material, [...(lists.get(material) ?? []), geometry]);
+    const list = lists.get(material);
+    if (list) list.push(geometry); else lists.set(material, [geometry]);
   };
   return {
     add,
     /** A box standing on y */
     box: (material: THREE.Material, [w, h, d, x, y, z]: Box, place?: THREE.Matrix4) => add(material, layFeet(new THREE.BoxGeometry(w, h, d)).translate(x, y + h / 2, z), place),
     into: (group: THREE.Group) => lists.forEach((parts, material) => {
-      const mesh = solid(mergeGeometries(parts), material);
+      // Shapes only join when all of them share corners, or none do
+      const mixed = parts.some((g) => !g.index);
+      const mesh = solid(mergeGeometries(mixed ? parts.map((g) => (g.index ? g.toNonIndexed() : g)) : parts), material);
       parts.forEach((g) => g.dispose());
       if (material instanceof THREE.MeshBasicMaterial || material.transparent) mesh.castShadow = false;
       group.add(mesh);
@@ -276,7 +279,7 @@ const buildWalls = (plan: Plan, evening: boolean) => {
   return { group, wall, path: { x: door, w: 6, from: front + porch + 2.6 }, drive: garage ? { x: right + garage / 2 + 1.7, w: garage + 2 } : null };
 };
 
-const roofTiles = (until: string, color: string) => scanned("roof", { until, color, roughness: 0.95, relief: 1.4 });
+export const roofTiles = (until: string, color: string) => scanned("roof", { until, color, roughness: 0.95, relief: 1.4 });
 
 const buildRoof = (plan: Plan, wall: THREE.Material, evening: boolean) => {
   const group = new THREE.Group();
@@ -385,7 +388,7 @@ const leaves = () => {
 };
 
 /** Leaves gathered in round clumps. Each clump is x, y, z and radius; `low` is where the shade is deepest. */
-const foliage = (puffs: THREE.Vector4[], each: number, leaf: number, seed: number, low: number) => {
+export const foliage = (puffs: THREE.Vector4[], each: number, leaf: number, seed: number, low: number) => {
   let s = seed;
   const random = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const span = Math.max(...puffs.map((p) => p.y + p.w)) - low;
@@ -426,7 +429,7 @@ const foliage = (puffs: THREE.Vector4[], each: number, leaf: number, seed: numbe
   return mesh;
 };
 
-const buildTree = (x: number, z: number, size: number, seed: number) => {
+export const buildTree = (x: number, z: number, size: number, seed: number) => {
   const group = new THREE.Group();
   let s = seed;
   const random = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -504,6 +507,87 @@ const shared = () => {
   return renderer;
 };
 
+interface Easel {
+  /** Width over height of the picture, or 0 while there is nothing to draw */
+  aspect: () => number;
+  lamp: () => Parameters<typeof drawWithoutGraphics>[4];
+  before?: () => void;
+  /** Draws labels over the finished picture */
+  after?: (c: CanvasRenderingContext2D) => void;
+  onReady?: () => void;
+}
+/** Keeps a canvas showing a scene: drawn when something changes, by the graphics card or by the processor */
+export const easel = (canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THREE.PerspectiveCamera, { aspect, lamp, before, after, onReady }: Easel) => {
+  let byHand: typeof drawWithoutGraphics | undefined;
+  let sharpen: ReturnType<typeof setTimeout> | undefined;
+  let [lastDrawn, queued] = [0, 0];
+  let [seen, begun, ready, gone] = [false, false, false, false];
+  const draw = () => {
+    queued = 0;
+    const [shown, shape] = [canvas.clientWidth, aspect()];
+    if (!shape || !shown) return;
+    const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio));
+    // The canvas may be letterboxed by its box, so size it by whichever side is the tighter fit
+    const width = Math.round(Math.min(shown, (canvas.clientHeight || shown) * shape, 1100) * ratio);
+    const height = Math.round(width / shape);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    before?.();
+    const c = canvas.getContext("2d")!;
+    if (byHand) {
+      // While someone is turning or changing it, a rough picture keeps up. A sharp one follows when they stop.
+      const rough = performance.now() - lastDrawn < 350;
+      const detail = Math.min(1, Math.sqrt((rough ? 90_000 : 650_000) / (width * height))); // points the processor can manage in time
+      const made = byHand(scene, camera, Math.round(width * detail), Math.round(height * detail), lamp());
+      c.clearRect(0, 0, width, height);
+      c.drawImage(made, 0, 0, width, height);
+      clearTimeout(sharpen);
+      if (rough) sharpen = setTimeout(() => { lastDrawn = 0; redraw(); }, 380);
+      lastDrawn = performance.now();
+    } else {
+      const r = shared();
+      r.setSize(width, height, false);
+      r.render(scene, camera);
+      c.clearRect(0, 0, width, height);
+      c.drawImage(r.domElement, 0, 0);
+    }
+    after?.(c);
+    if (!seen) { seen = true; onReady?.(); }
+  };
+  const redraw = () => { if (!queued && ready) queued = requestAnimationFrame(draw); };
+  /* Files first, then materials in the background. Drawing straight away would lock the page while they are built. */
+  const prepare = async () => {
+    await filesIn(8000);
+    if (gone) return;
+    if (hasGraphics()) await materialsBuilt(shared(), scene, camera);
+    else byHand = (await import("./software")).drawWithoutGraphics;
+    if (gone) return;
+    ready = true;
+    redraw();
+  };
+  // Drawing by hand is slow, so files that arrive one after another share one picture
+  const forget = onAsset(() => {
+    if (!byHand) return redraw();
+    clearTimeout(sharpen);
+    sharpen = setTimeout(() => { lastDrawn = 0; redraw(); }, 400);
+  });
+  views.add(redraw);
+  const resize = new ResizeObserver(redraw);
+  resize.observe(canvas);
+  return {
+    redraw,
+    /** Call once the scene has something in it */
+    start: () => { if (!begun) { begun = true; void prepare(); } },
+    destroy: () => {
+      views.delete(redraw);
+      gone = true;
+      cancelAnimationFrame(queued);
+      clearTimeout(sharpen);
+      resize.disconnect();
+      forget();
+    },
+  };
+};
+
 const FOV = 24;
 
 /** Sunlight for a photo: colour, strength and height of the sun, light from the sky, and how dark its shadow is */
@@ -514,7 +598,7 @@ const SKY: Record<Sky, { sun: string; power: number; height: number; fill: numbe
 };
 
 /** Ground that only shows shadows, which fade out before the edge of the picture */
-const siteGround = () => {
+export const siteGround = () => {
   const reach = { value: 1 };
   const material = new THREE.ShadowMaterial({ opacity: 0.38 });
   material.onBeforeCompile = (shader) => {
@@ -536,9 +620,6 @@ export interface HouseView { plot: boolean; dimensions: boolean; evening?: boole
 export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, evening = false, onReady }: HouseView) => {
   let TILT = ((plot ? 22 : 9) * Math.PI) / 180; // photos of a site are taken from nearer the ground
   let light: SiteLight | undefined;
-  let byHand: typeof drawWithoutGraphics | undefined;
-  let sharpen: ReturnType<typeof setTimeout> | undefined;
-  let lastDrawn = 0;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1.6, 1, 2000);
   const sun = new THREE.DirectionalLight(evening ? "#9db4e6" : "#fff1da", evening ? 0.55 : 2.6);
@@ -556,7 +637,6 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
   scene.add(house);
   let plan: Plan;
   let angle = 0;
-  let queued = 0;
   let aspect = 1.6;
 
   const frame = () => {
@@ -627,56 +707,14 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
     }
   };
 
-  const draw = () => {
-    queued = 0;
-    const shown = canvas.clientWidth;
-    if (!plan || !shown) return;
-    const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio));
-    // The canvas may be letterboxed by its box, so size it by whichever side is the tighter fit
-    const width = Math.round(Math.min(shown, (canvas.clientHeight || shown) * aspect, 1100) * ratio);
-    const height = Math.round(width / aspect);
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    house.rotation.y = -angle;
-    const c = canvas.getContext("2d")!;
-    if (byHand) {
-      // While someone is turning or changing it, a rough picture keeps up. A sharp one follows when they stop.
-      const rough = performance.now() - lastDrawn < 350;
-      const detail = Math.min(1, Math.sqrt((rough ? 90_000 : 650_000) / (width * height))); // points the processor can manage in time
-      const made = byHand(scene, camera, Math.round(width * detail), Math.round(height * detail), { sun, sky: skylight, reach: ground.reach.value, shade: ground.material.opacity, onGround: !plot });
-      c.clearRect(0, 0, width, height);
-      c.drawImage(made, 0, 0, width, height);
-      clearTimeout(sharpen);
-      if (rough) sharpen = setTimeout(() => { lastDrawn = 0; redraw(); }, 380);
-      lastDrawn = performance.now();
-    } else {
-      const r = shared();
-      r.setSize(width, height, false);
-      r.render(scene, camera);
-      c.clearRect(0, 0, width, height);
-      c.drawImage(r.domElement, 0, 0);
-    }
-    if (dimensions) labels(c);
-    if (!seen) { seen = true; onReady?.(); }
-  };
-  let seen = false;
-  let begun = false;
-  let ready = false;
-  let gone = false;
-  const redraw = () => { if (!queued && ready) queued = requestAnimationFrame(draw); };
-  /* Files first, then materials in the background. Drawing straight away would lock the page while they are built. */
-  const prepare = async () => {
-    await filesIn(8000);
-    if (gone) return;
-    if (hasGraphics()) await materialsBuilt(shared(), scene, camera);
-    else byHand = (await import("./software")).drawWithoutGraphics;
-    if (gone) return;
-    ready = true;
-    redraw();
-  };
-  const forget = onAsset(redraw);
-  views.add(redraw);
-  const resize = new ResizeObserver(redraw);
-  resize.observe(canvas);
+  const paper = easel(canvas, scene, camera, {
+    aspect: () => (plan ? aspect : 0),
+    lamp: () => ({ sun, sky: skylight, reach: ground.reach.value, shade: ground.material.opacity, onGround: !plot }),
+    before: () => { house.rotation.y = -angle; },
+    after: (c) => { if (dimensions) labels(c); },
+    onReady,
+  });
+  const redraw = paper.redraw;
 
   return {
     setPlan: (next: Plan) => {
@@ -689,7 +727,7 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
       scene.add(house);
       frame();
       canvas.style.aspectRatio = String(aspect);
-      if (!begun) { begun = true; void prepare(); }
+      paper.start();
       redraw();
     },
     setAngle: (degrees: number) => { angle = (degrees * Math.PI) / 180; redraw(); },
@@ -703,12 +741,7 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
       redraw();
     },
     destroy: () => {
-      views.delete(redraw);
-      gone = true;
-      cancelAnimationFrame(queued);
-      clearTimeout(sharpen);
-      resize.disconnect();
-      forget();
+      paper.destroy();
       dispose(scene);
       sun.dispose();
     },

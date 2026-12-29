@@ -4,7 +4,7 @@ import { money } from "@/lib/plan";
 import type { byMonth } from "@/lib/property";
 
 // Told apart by lightness, so they work without colour vision
-const SERIES = [["collected", "Rent collected", "#1c1c1c"], ["expenses", "Expenses", "#7d8e95"]] as const;
+const SERIES = [["collected", "Rent in", "#1c1c1c"], ["expenses", "Costs", "#7d8e95"]] as const;
 
 const MoneyChart = ({ months }: { months: ReturnType<typeof byMonth> }) => {
   const [active, setActive] = useState<number | null>(null);
@@ -34,7 +34,7 @@ const MoneyChart = ({ months }: { months: ReturnType<typeof byMonth> }) => {
           {months.map((m, i) => (
             <button
               key={m.month} type="button" onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)} onClick={() => setActive(i)}
-              aria-label={`${showMonth(m.month)}: ${money(m.collected)} collected, ${money(m.expenses)} expenses`}
+              aria-label={`${showMonth(m.month)}: ${money(m.collected)} in, ${money(m.expenses)} out`}
               className={`flex h-full flex-1 items-end justify-center gap-0.5 ${active === i ? "bg-foreground/5" : ""}`}
             >
               {SERIES.map(([key, , color]) => <span key={key} className="w-[22%] max-w-6 rounded-t" style={{ height: `${(m[key] / top) * 100}%`, background: color }} />)}
@@ -46,12 +46,12 @@ const MoneyChart = ({ months }: { months: ReturnType<typeof byMonth> }) => {
         {months.map((m) => <span key={m.month} className="flex-1 text-center">{showMonth(m.month, "short")}</span>)}
       </div>
       <p className="mt-4 min-h-12">
-        <strong>{showMonth(shown.month)}:</strong> {money(shown.collected)} collected, {money(shown.expenses)} spent, {money(shown.noi)} net operating income.
+        <strong>{showMonth(shown.month)}:</strong> {money(shown.collected)} in, {money(shown.expenses)} out, {money(shown.noi)} left over.
       </p>
       <details>
         <summary className="min-h-8 cursor-pointer text-sm underline underline-offset-4">Show as a table</summary>
         <table className="mt-2 w-full text-right text-sm tabular-nums">
-          <thead><tr className="border-b border-border"><th className="py-1.5 text-left">Month</th><th>Collected</th><th>Expenses</th><th>Net</th></tr></thead>
+          <thead><tr className="border-b border-border"><th className="py-1.5 text-left">Month</th><th>Rent in</th><th>Costs</th><th>Left over</th></tr></thead>
           <tbody>{months.map((m) => <tr key={m.month} className="border-b border-border"><td className="py-1.5 text-left">{showMonth(m.month)}</td><td>{money(m.collected)}</td><td>{money(m.expenses)}</td><td>{money(m.noi)}</td></tr>)}</tbody>
         </table>
       </details>

@@ -7,14 +7,19 @@ import LiveStatus from "@/components/LiveStatus";
 import { readPhoto } from "@/components/TicketDialog";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { percentOf, share } from "@/lib/commission";
 import { today } from "@/lib/dates";
 import { newId, type Photo } from "@/lib/property";
-import { PURPOSES, STAGES, cash, entriesOf, funds, type ClientAccount, type Entry, type Purpose } from "@/lib/sales";
+import { PURPOSES, STAGES, cash, entriesOf, funds, total, type ClientAccount, type Entry, type Purpose } from "@/lib/sales";
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 const EntryDialog = ({ account, kind, onClose }: { account: ClientAccount; kind: Entry["kind"]; onClose: () => void }) => {
-  const { add } = usePortfolio();
+  const { data, add } = usePortfolio();
+  const percent = percentOf(data, "account");
+  const [amount, setAmount] = useState("");
+  const [ownFee, setOwnFee] = useState<string | null>(null); // until someone types one, the usual share
+  const fee = kind === "out" ? ownFee ?? String(share(Number(amount), percent)) : "0";
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -33,7 +38,7 @@ const EntryDialog = ({ account, kind, onClose }: { account: ClientAccount; kind:
     const date = kind === "in" ? text(f, "date") : today();
     setBusy(true);
     const saved = await add("entries", {
-      id: newId("n"), accountId: account.id, kind, label: text(f, "label"), detail: text(f, "detail"), amount: Number(f.get("amount")), date,
+      id: newId("n"), accountId: account.id, kind, label: text(f, "label"), detail: text(f, "detail"), amount: Number(amount), fee: Number(fee), date,
       status: kind === "in" ? "confirmed" : "requested", settled: kind === "in" ? date : null, photo,
     });
     setBusy(false);
@@ -47,9 +52,11 @@ const EntryDialog = ({ account, kind, onClose }: { account: ClientAccount; kind:
         <Field id="label" name="label" label={kind === "in" ? "What is it?" : "What is it for?"} placeholder={kind === "in" ? "Deposit, or rent collected" : ""} required pattern=".*\S.*" maxLength={100} />
         <Field id="detail" name="detail" label={kind === "in" ? "Bank reference" : "Who will be paid?"} required pattern=".*\S.*" maxLength={120} />
         <div className="grid grid-cols-2 gap-4">
-          <Field id="amount" name="amount" label="Amount (US$)" type="number" min={0.01} max={10000000} step={0.01} required />
+          <Field id="amount" name="amount" label="Amount (US$)" type="number" min={0.01} max={10000000} step={0.01} required value={amount} onChange={(e) => setAmount(e.target.value)} />
+          {kind === "out" && <Field id="fee" name="fee" label="Our fee (US$)" type="number" min={0} max={Number(amount) || 0} step={0.01} required value={fee} onChange={(e) => setOwnFee(e.target.value)} />}
           {kind === "in" && <Field id="date" name="date" label="Date received" type="date" max={today()} defaultValue={today()} required />}
         </div>
+        {kind === "out" && <p className="text-muted-foreground">{account.client} is asked for {cash(total({ amount: Number(amount), fee: Number(fee) }))} in all. The fee is {percent}% unless you change it. Put 0 for council charges, lawyers and our own fees.</p>}
         {photo
           ? <div className="space-y-2"><img src={photo.src} alt="Chosen file" className="max-h-60 rounded-xl" /><Button type="button" variant="outline" className="h-11" onClick={() => setPhoto(null)}>Remove photo</Button></div>
           : <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md border border-input px-4 text-sm font-medium hover:bg-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"><Camera className="h-4 w-4" aria-hidden /> {kind === "in" ? "Add a photo of the slip (optional)" : "Add a photo of the quote or the work (optional)"}<input type="file" accept="image/*" className="sr-only" onChange={pick} /></label>}
@@ -136,7 +143,7 @@ const Funds = () => {
             <Section title={`${account.title}, ${account.place}`} note={<>{account.client} lives in {account.country}. {account.email}</>}><Balance account={account} entries={data.entries} /></Section>
             <Ledger account={account} entries={data.entries} action={(e) =>
               e.status === "reported" ? <Button variant="secondary" className="h-11" disabled={busy} onClick={() => settle(e, "confirmed")}>Confirm received</Button>
-                : e.status === "approved" ? (e.amount <= balance ? <Button variant="secondary" className="h-11" disabled={busy} onClick={() => settle(e, "paid")}>Record as paid</Button> : <Tag tone="bad">Not enough money held</Tag>) : null} />
+                : e.status === "approved" ? (total(e) <= balance ? <Button variant="secondary" className="h-11" disabled={busy} onClick={() => settle(e, "paid")}>Record as paid</Button> : <Tag tone="bad">Not enough money held</Tag>) : null} />
           </>
         ) : <p className="rounded-3xl bg-card p-6 text-lg">No open accounts yet. Open one for a client whose build or property you look after.</p>}
       </div>

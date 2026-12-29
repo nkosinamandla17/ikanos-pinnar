@@ -16,7 +16,7 @@ const Messages = () => {
     <>
       <div className={chosen ? "max-lg:hidden" : ""}><PageHead title="Messages">{waiting.length ? `${waiting.length} ${waiting.length === 1 ? "tenant is" : "tenants are"} waiting for a reply.` : "Nobody is waiting for a reply."}</PageHead></div>
       <div className="wrap grid gap-6 pb-14 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        {!lease ? <p className="text-lg">Add a tenant to a unit to start a conversation.</p> : (
+        {!lease ? <p className="text-lg">Add a tenant to a home to start a conversation.</p> : (
           <>
             <ul className={`space-y-2 ${chosen ? "max-lg:hidden" : ""}`}>
               {leases.map((l) => (

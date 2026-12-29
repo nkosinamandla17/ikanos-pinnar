@@ -15,6 +15,7 @@ const PUBLIC: Record<string, [title: string, description: string]> = {
   "/papers": ["Papers to buy or build in Zimbabwe", "Checklists of the papers you need in Zimbabwe to check a stand, buy a house, build, or change ownership, and where to get each one."],
   "/lawyers": ["Property lawyers in Zimbabwe", "Find Zimbabwean law firms that handle property, title deeds and transfers. Prepare your question, then contact the firm directly."],
   "/planner": ["House planner and building costs", "Plan a house for your stand in Zimbabwe. Choose the size and rooms, see it in 3D and get an estimate of what it costs to build."],
+  "/floor-plan": ["Floor plan to 3D house, free", "Upload a picture or PDF of your floor plan and see it as a 3D house. Check the walls, choose the roof and finishes, and get a building cost in US dollars."],
   "/directory": ["Builders and agents in Zimbabwe", "Established builders, building suppliers, estate agents and property lawyers in Zimbabwe, with phone numbers and websites."],
   "/news": ["Zimbabwe property news", "News and videos on title deeds, stands, building rules and property in Zimbabwe, in short summaries that link to the original."],
 };
@@ -22,8 +23,8 @@ export const PUBLIC_PATHS = Object.keys(PUBLIC);
 
 const PRIVATE: Record<string, string> = {
   login: "Sign in", buy: "Property for sale", news: "Property news", tour: "3D tour",
-  overview: "Overview", units: "Units", applications: "Applications", maintenance: "Maintenance", payments: "Payments", messages: "Messages",
-  sales: "Property for sale", funds: "Client funds", account: "My account", tenant: "My home",
+  overview: "Dashboard", units: "Homes and tenants", applications: "Applicants", maintenance: "Repairs", payments: "Rent and costs", messages: "Messages",
+  sales: "Property for sale", funds: "Clients' money", commission: "Commission", account: "My account", tenant: "My home",
 };
 
 const named = (title: string) => `${title} | ${SITE}`;

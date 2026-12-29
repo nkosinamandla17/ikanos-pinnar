@@ -18,6 +18,13 @@ const chunks = (key, seen = new Set()) => {
   return seen;
 };
 
+/** A page that shares code with a part loaded later is listed by name, not by its file */
+const pageKey = (source) => {
+  const key = Object.keys(manifest).find((k) => k === `src/pages/${source}.tsx` || (manifest[k].isDynamicEntry && manifest[k].name === source));
+  if (!key) throw new Error(`${source} has no code in the build`);
+  return key;
+};
+
 const headTags = (h, data = []) => `
     <title>${esc(h.title)}</title>
     <meta name="description" content="${esc(h.description)}" />
@@ -36,7 +43,7 @@ const swap = (text, pattern, value) => {
   return text.replace(pattern, () => value);
 };
 const write = async (file, head, data, body, source) => {
-  const preload = source ? [...chunks(`src/pages/${source}.tsx`)].map((k) => `<link rel="modulepreload" crossorigin href="/${manifest[k].file}">`).join("\n    ") : "";
+  const preload = source ? [...chunks(pageKey(source))].map((k) => `<link rel="modulepreload" crossorigin href="/${manifest[k].file}">`).join("\n    ") : "";
   let html = swap(template, /<!--head-->[\s\S]*?<!--\/head-->/, headTags(head, data) + preload);
   html = swap(html, /<div id="root"><\/div>/, `<div id="root">${body}</div>`);
   await mkdir(dirname(join(out, file)), { recursive: true });

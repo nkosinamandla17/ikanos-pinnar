@@ -10,6 +10,8 @@ import { today } from "@/lib/dates";
 import { newId, triage, type Photo, type Priority, type Ticket } from "@/lib/property";
 
 export const PRIORITY_TONE = { urgent: "bad", high: "warn", normal: "neutral" } as const;
+/** How soon a repair is needed, in everyday words */
+export const PRIORITY_WORD = { urgent: "Urgent", high: "Do soon", normal: "Normal" } as const;
 
 /** Shrinks the photo so it fits in browser storage */
 export const readPhoto = async (file: File) => {
@@ -86,20 +88,20 @@ const TicketDialog = ({ leaseId, source, text = "", onClose }: TicketDialogProps
   return (
     <Modal title={source === "tenant" ? "Report a repair" : "Add a repair"} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        {!leaseId && <SelectField id="ticket-unit" label="Unit" value={unit} onChange={setUnit}>{data.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</SelectField>}
+        {!leaseId && <SelectField id="ticket-unit" label="Which home?" value={unit} onChange={setUnit}>{data.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</SelectField>}
         <div className="space-y-1.5">
           <Label htmlFor="ticket-title">What's wrong?</Label>
           <Textarea id="ticket-title" className="text-base" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         {title.trim() && (
           <p className="flex flex-wrap items-center gap-2" aria-live="polite">
-            <Tag tone={PRIORITY_TONE[priority]}>{priority} priority</Tag> <span className="text-muted-foreground">{guess.category} repair, sorted from your description</span>
+            <Tag tone={PRIORITY_TONE[priority]}>{PRIORITY_WORD[priority]}</Tag> <span className="text-muted-foreground">{guess.category} repair, sorted from your description</span>
           </p>
         )}
         {guess.priority === "urgent" && <p className="rounded-md bg-[#fbdcd8] p-3 text-[#8a1c12]">If anyone is in danger, or you smell gas or see fire, leave and call 999, or 112 from a cell phone, first.</p>}
         {source === "manager" && (
-          <SelectField id="ticket-priority" label="Priority" value={chosen ?? ""} onChange={(v) => setChosen((v || null) as Priority | null)}>
-            <option value="">Automatic ({guess.priority})</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option>
+          <SelectField id="ticket-priority" label="How soon?" value={chosen ?? ""} onChange={(v) => setChosen((v || null) as Priority | null)}>
+            <option value="">Decide for me ({PRIORITY_WORD[guess.priority].toLowerCase()})</option><option value="urgent">Urgent</option><option value="high">Do soon</option><option value="normal">Normal</option>
           </SelectField>
         )}
         {photo ? (

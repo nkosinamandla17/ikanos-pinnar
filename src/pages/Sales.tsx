@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { VerifiedTag } from "@/components/Verified";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { percentOf } from "@/lib/commission";
 import { today } from "@/lib/dates";
 import { money } from "@/lib/plan";
 import { newId } from "@/lib/property";
@@ -15,7 +16,7 @@ import { saleFacts } from "@/lib/sale-view";
 import { BUY_STEPS, CHECK_DAYS, FUNDING, TENURES, checksFor, type BuyStep, type CheckId, type Checks, type Purchase, type Sale, type SaleKind, type Tenure } from "@/lib/sales";
 
 const PropertyDialog = ({ sale, onClose }: { sale?: Sale; onClose: () => void }) => {
-  const { add, update } = usePortfolio();
+  const { data, add, update } = usePortfolio();
   const [busy, setBusy] = useState(false);
   const [kind, setKind] = useState<SaleKind>(sale?.kind ?? "stand");
   const [tenure, setTenure] = useState<Tenure>(sale?.tenure ?? "title");
@@ -24,7 +25,7 @@ const PropertyDialog = ({ sale, onClose }: { sale?: Sale; onClose: () => void })
     const f = new FormData(e.currentTarget);
     const str = (k: string) => String(f.get(k) ?? "").trim();
     const n = (k: string) => Number(f.get(k) ?? 0);
-    const details = { kind, tenure, name: str("name"), address: str("address"), price: n("price"), beds: n("beds"), baths: n("baths"), area: n("area"), land: n("land"), about: str("about") };
+    const details = { kind, tenure, name: str("name"), address: str("address"), price: n("price"), beds: n("beds"), baths: n("baths"), area: n("area"), land: n("land"), about: str("about"), commission: str("commission") ? n("commission") : null };
     setBusy(true);
     const saved = sale ? await update("sales", sale.id, details) : await add("sales", { ...details, id: newId("s"), checks: {}, status: "available", listed: false });
     setBusy(false);
@@ -45,6 +46,7 @@ const PropertyDialog = ({ sale, onClose }: { sale?: Sale; onClose: () => void })
         <div className="grid grid-cols-2 gap-4">
           <Field id="price" name="price" label="Price (US$)" type="number" min={1} max={100000000} required defaultValue={sale?.price} />
           <Field id="land" name="land" label="Land (m²)" type="number" min={kind === "stand" ? 1 : 0} max={100000000} required defaultValue={sale?.land} />
+          <Field id="commission" name="commission" label="Seller's commission (%)" type="number" min={0} max={50} step={0.01} placeholder={`${percentOf(data, "sale")}, as usual`} defaultValue={sale?.commission ?? undefined} />
           {kind === "house" && <>
             <Field id="area" name="area" label="Floor area (m²)" type="number" min={1} max={100000} required defaultValue={sale?.area} />
             <Field id="beds" name="beds" label="Bedrooms" type="number" min={0} max={30} required defaultValue={sale?.beds} />

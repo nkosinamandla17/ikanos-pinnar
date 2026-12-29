@@ -8,14 +8,16 @@ import LiveStatus from "@/components/LiveStatus";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { GUIDES, type CaseId } from "@/data/papers";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { percentOf } from "@/lib/commission";
 import { today } from "@/lib/dates";
 import { money } from "@/lib/plan";
-import { BUY_STEPS, PURPOSES, STAGES, cash, type ClientAccount, type Purpose } from "@/lib/sales";
+import { BUY_STEPS, PURPOSES, STAGES, cash, total, type ClientAccount, type Purpose } from "@/lib/sales";
 
 const REASONS = GUIDES.find((g) => g.id === "change")!.cases!;
 
 const RequestDialog = ({ start, how, onClose }: { start: Purpose; how: string | null; onClose: () => void }) => {
-  const { live, user, requestAccount } = usePortfolio();
+  const { live, user, data, requestAccount } = usePortfolio();
+  const fee = percentOf(data, "account");
   const [busy, setBusy] = useState(false);
   const [purpose, setPurpose] = useState<Purpose>(start);
   const [reason, setReason] = useState<CaseId>(REASONS.find((r) => r.id === how)?.id ?? "sale");
@@ -43,6 +45,7 @@ const RequestDialog = ({ start, how, onClose }: { start: Purpose; how: string | 
           <Field id="place" name="place" label="Where in Zimbabwe" required pattern=".*\S.*" maxLength={120} />
           {purpose === "build" && <Field id="budget" name="budget" label="Budget (US$)" type="number" min={1} max={100000000} required />}
         </div>
+        {fee > 0 && <p className="rounded-xl bg-muted px-4 py-3">Our fee is usually {fee}% on top of each payment we make for you. You see it, and approve it, before any money leaves your account.</p>}
         <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button className="h-11" disabled={busy}>Send request</Button></div>
       </form>
     </Modal>
@@ -117,8 +120,8 @@ const Account = () => {
                   {waiting.map((e) => (
                     <Row key={e.id} className="md:grid-cols-[minmax(0,1fr)_auto]">
                       <div>
-                        <p className="text-lg"><strong>{cash(e.amount)}</strong> for {e.label}</p>
-                        <p className="text-muted-foreground">To {e.detail || "a supplier we'll confirm"}</p>
+                        <p className="text-lg"><strong>{cash(total(e))}</strong> for {e.label}</p>
+                        <p className="text-muted-foreground">{e.fee ? `${cash(e.amount)} to ${e.detail || "a supplier we'll confirm"}, and our fee of ${cash(e.fee)}` : `To ${e.detail || "a supplier we'll confirm"}`}</p>
                         {e.photo && <img src={e.photo.src} alt={`Quote or photo for ${e.label}`} className="mt-3 max-h-80 rounded-xl" />}
                       </div>
                       <div className="flex gap-2">
