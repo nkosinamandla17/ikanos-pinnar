@@ -6,6 +6,7 @@ import { Balance, Ledger } from "@/components/Ledger";
 import LiveStatus from "@/components/LiveStatus";
 import { readPhoto } from "@/components/TicketDialog";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
+import { useArrival } from "@/hooks/use-arrival";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { percentOf, share } from "@/lib/commission";
 import { today } from "@/lib/dates";
@@ -107,6 +108,7 @@ const Funds = () => {
   const [busy, setBusy] = useState(false);
   const open = data.accounts.filter((a) => a.status === "open");
   const requests = data.accounts.filter((a) => a.status === "requested");
+  useArrival((sent) => { const about = open.find((a) => a.client === sent.find); if (about) setChosen(about.id); });
   const account = open.find((a) => a.id === chosen) ?? open[0];
   const held = funds(data.entries).held;
   const balance = account ? funds(entriesOf(data.entries, account.id)).held : 0;

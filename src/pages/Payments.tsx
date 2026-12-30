@@ -74,13 +74,13 @@ const Payments = () => {
           <SelectField id="month" label="Month" className="w-56" value={month} onChange={setMonth}>{months.map((m) => <option key={m} value={m}>{showMonth(m)}</option>)}</SelectField>
           <Button variant="outline" className="h-11" onClick={exportCsv}><Download /> Download for Excel</Button>
         </div>
-        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:gap-x-12">
           <Section title="Rent">
             <Rows>
               {rows.map((p) => {
                 const l = leaseOf(p);
                 return (
-                  <Row key={p.id} className="sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <Row key={p.id} className="sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:max-xl:grid-cols-1">
                     <div>
                       <p><strong>{l?.tenant ?? "Former tenant"}</strong>, {unitName(l?.unitId)}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-2"><span className="tabular-nums">{money(p.amount)}</span>

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
 import { Plus, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import TicketDialog, { PRIORITY_TONE, PRIORITY_WORD, PinnedPhoto } from "@/components/TicketDialog";
 import { Field, Modal, PageHead, Row, Rows, Section, Tag } from "@/components/kit";
+import { useArrival } from "@/hooks/use-arrival";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { addDays, showDate, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
@@ -29,7 +29,8 @@ const Trace = ({ sensor, alert }: { sensor: Sensor; alert: boolean }) => {
 
 const Maintenance = () => {
   const { data, add, update } = usePortfolio();
-  const [adding, setAdding] = useState(!!useLocation().state?.add);
+  const [adding, setAdding] = useState(false);
+  useArrival((sent) => { if (sent.add) setAdding(true); });
   const [editing, setEditing] = useState<{ ticket: Ticket; step: "book" | "finish" | "photo" } | null>(null);
   const unitName = (id: string) => data.units.find((u) => u.id === id)?.name ?? "Removed home";
   const open = data.tickets.filter((t) => t.status !== "done").sort((a, b) => ORDER[a.priority] - ORDER[b.priority] || (a.created < b.created ? -1 : 1));

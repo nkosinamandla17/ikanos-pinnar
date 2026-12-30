@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import Layout, { SignedIn } from "@/components/Layout";
@@ -30,6 +30,8 @@ const Funds = page("/funds", () => import("./pages/Funds"));
 const Commission = page("/commission", () => import("./pages/Commission"));
 const Account = page("/account", () => import("./pages/Account"));
 const Tenant = page("/tenant", () => import("./pages/Tenant"));
+/** The menu and top bar of the management pages, which visitors never need to load */
+const AppLayout = page(["/overview", "/units", "/applications", "/maintenance", "/payments", "/messages", "/sales", "/funds", "/commission", "/account", "/tenant"], () => import("./components/AppLayout"));
 
 /** `router` differs: the browser's own in main.tsx, a fixed address when pages are built in entry-server.tsx. New pages also go in vercel.json. */
 const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
@@ -52,7 +54,7 @@ const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
           <Route path="/tour/:unitId" element={<Tour />} />
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route element={<Layout app />}>
+        <Route element={<Suspense fallback={<p className="wrap py-20 text-lg" role="status">Loading…</p>}><AppLayout /></Suspense>}>
           <Route element={<SignedIn />}>
             <Route path="/overview" element={<Overview />} />
             <Route path="/units" element={<Units />} />

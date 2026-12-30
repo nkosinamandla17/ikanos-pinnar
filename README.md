@@ -1,6 +1,8 @@
 # Ikanós Pinnâh
 
-Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: units, leases, applications, repairs, rent, messages, sales, client funds, a tenant page, a house planner, and a page that turns an uploaded floor plan into a 3D house.
+Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: units, leases, applications, repairs, rent, messages, sales, client funds, a tenant page, a house planner, and a page that turns an uploaded floor plan into a 3D house. Both houses can have any of 16 roof shapes, such as a hip, a butterfly or a planted flat roof.
+
+The management pages share a menu, a search box and a panel of coming dates (`src/components/AppLayout.tsx`). The list of things to do on the dashboard is worked out in `src/lib/todo.ts`, and the roof shapes in `src/lib/roof-shape.ts`.
 
 Run `npm install`, then `npm run dev`, and open http://localhost:8080.
 

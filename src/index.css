@@ -241,6 +241,25 @@
   }
 }
 
+/* Management pages: rounder buttons and fields, also in their dialogs */
+body:has(.app) {
+  --radius: 1.375rem;
+}
+
+/* What a search or a job on the dashboard was about, marked for a moment */
+.found {
+  border-radius: 1rem;
+  animation: found 2.6s ease-out;
+}
+
+@keyframes found {
+  0%,
+  60% {
+    background-color: #fbe3d9;
+    box-shadow: 0 0 0 0.5rem #fbe3d9;
+  }
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

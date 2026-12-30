@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Thread from "@/components/Thread";
 import { PageHead, Tag } from "@/components/kit";
+import { useArrival } from "@/hooks/use-arrival";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { newId, leaseFor, threadOf, unanswered } from "@/lib/property";
 
@@ -11,6 +12,7 @@ const Messages = () => {
   const waiting = unanswered(data).map((l) => l.id);
   const leases = data.units.flatMap((u) => leaseFor(data, u.id) ?? []).sort((a, b) => Number(waiting.includes(b.id)) - Number(waiting.includes(a.id)));
   const [chosen, setChosen] = useState<string | null>(null);
+  useArrival((sent) => { const about = leases.find((l) => l.tenant === sent.find); if (about) setChosen(about.id); });
   const lease = leases.find((l) => l.id === chosen) ?? leases[0];
   return (
     <>

@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Box, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import Choice from "@/components/Choice";
 import { Field, Modal, PageHead, Row, Rows, SelectField, Tag } from "@/components/kit";
+import { useArrival } from "@/hooks/use-arrival";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { addDays, addMonths, daysBetween, showDate, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
@@ -162,7 +163,8 @@ const Units = () => {
   const { data, update } = usePortfolio();
   const [letting, setLetting] = useState<Unit | null>(null);
   const [filter, setFilter] = useState<"all" | "let" | "empty">("all");
-  const [adding, setAdding] = useState(!!useLocation().state?.add);
+  const [adding, setAdding] = useState(false);
+  useArrival((sent) => { if (sent.add) setAdding(true); if (sent.find) setFilter("all"); });
   const [measuring, setMeasuring] = useState<Unit | null>(null);
   const [renewing, setRenewing] = useState<Lease | null>(null);
   const day = today();
