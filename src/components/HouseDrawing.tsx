@@ -1,22 +1,16 @@
-import { useId, useRef, type PointerEvent } from "react";
+import { useId, useMemo, useRef, type PointerEvent } from "react";
+import RoofPaint, { Posts, TILT, eyeAt, shade } from "@/components/RoofPaint";
 import { WALLS, type Plan } from "@/lib/plan";
+import { STOREY as FLOOR, roofOf } from "@/lib/plan-roof";
+import { ROOF_COLOURS, colourOf, coverOf } from "@/lib/roof";
 import { showLength } from "@/lib/units";
 
 type P3 = [number, number, number];
 type P2 = [number, number];
 
-const FLOOR = 10; // feet per storey
-const TILT = (27 * Math.PI) / 180;
 const SIN = Math.sin(TILT);
 const COS = Math.cos(TILT);
 const LIGHT: P3 = [-0.75, 0.25, 0.61];
-const ROOF = "#3a3431";
-
-const shade = (hex: string, f: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.min(255, Math.round(v * f)));
-  return `rgb(${c.join(",")})`;
-};
 
 /** Convex hull, for the shadow on the ground */
 const hull = (points: P2[]) => {
@@ -76,39 +70,10 @@ const HouseDrawing = ({ plan, angle, onAngleChange, plot = true, dimensions, lab
     return shade(color, 0.76 + 0.27 * Math.max(0, dot));
   };
 
-  // Roof. "Along" is the ridge direction, always the longer side.
-  const alongX = W >= D;
-  const at = (a: number, b: number, z: number): P3 => (alongX ? [a, b, z] : [b, a, z]);
-  const A = Math.max(W, D) / 2;
-  const B = Math.min(W, D) / 2;
+  const roof = useMemo(() => roofOf(plan), [plan]);
+  const eye = eyeAt(angle);
+  const top = roof.top;
   const over = 1.8;
-  const rise = plan.roof === "flat" ? 1.4 : B * 0.68;
-  const eave = H - (over * rise) / B;
-  const top = H + rise;
-  const roof: { points: P3[]; normal: P3 }[] = [];
-  const boards: { points: P3[]; normal: P3 }[] = []; // roof edges at the gable ends
-  const gables: { points: P3[]; normal: P3 }[] = [];
-  for (const s of [1, -1]) {
-    if (plan.roof === "flat") {
-      const [a, b] = [A + over, B + over];
-      roof.push({ points: [at(-a, s * b, H), at(a, s * b, H), at(a, s * b, top), at(-a, s * b, top)], normal: at(0, s, 0) });
-      roof.push({ points: [at(s * a, -b, H), at(s * a, b, H), at(s * a, b, top), at(s * a, -b, top)], normal: at(s, 0, 0) });
-      if (s === 1) roof.push({ points: [at(-a, -b, top), at(a, -b, top), at(a, b, top), at(-a, b, top)], normal: [0, 0, 1] });
-    } else {
-      const ridge = plan.roof === "hip" ? A - B : A + over;
-      const [a, b] = [A + over, s * (B + over)];
-      roof.push({ points: [at(-a, b, eave), at(a, b, eave), at(ridge, 0, top), at(-ridge, 0, top)], normal: at(0, s * rise, B) });
-      if (plan.roof === "hip") {
-        roof.push({ points: [at(s * a, -B - over, eave), at(s * a, B + over, eave), at(s * ridge, 0, top)], normal: at(s * rise, 0, B) });
-      } else {
-        for (const side of [1, -1]) {
-          const [e, y] = [s * (A + over), side * (B + over)];
-          boards.push({ points: [at(e, y, eave), at(e, 0, top), at(e, 0, top - 1.1), at(e, y, eave - 1.1)], normal: at(s, 0, 0) });
-        }
-        gables.push({ points: [at(s * A, -B, H), at(s * A, B, H), at(s * A, 0, top)], normal: at(s, 0, 0) });
-      }
-    }
-  }
 
   const walls = [
     { n: [0, 1, 0] as P3, len: W, half: D / 2 },
@@ -127,7 +92,7 @@ const HouseDrawing = ({ plan, angle, onAngleChange, plot = true, dimensions, lab
   const [shx, shy] = cast(H);
   const [rx, ry] = cast(top);
   const base: P2[] = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]];
-  const ridgeEnds: P2[] = [at(-A * 0.9, 0, 0), at(A * 0.9, 0, 0)].map((p) => [p[0] + rx, p[1] + ry]);
+  const ridgeEnds: P2[] = (W >= D ? [[-W * 0.4, 0], [W * 0.4, 0]] : [[0, -D * 0.4], [0, D * 0.4]]).map(([x, y]) => [x + rx, y + ry]);
   const shadow = hull([...base, ...base.map(([x, y]): P2 => [x + shx, y + shy]), ...ridgeEnds]);
 
   const grid: [P3, P3][] = [];
@@ -197,8 +162,7 @@ const HouseDrawing = ({ plan, angle, onAngleChange, plot = true, dimensions, lab
       <polygon points={path(shadow.map(([x, y]) => [x, y, 0]))} fill="#1c1715" opacity={plot ? 0.2 : 0.3} clipPath={plot ? `url(#${clip})` : undefined} />
       {plot && trees.filter((t) => !t.front).map(tree)}
 
-      {/* Undersides of roof planes that face away */}
-      {plan.roof !== "flat" && roof.filter((f) => !facing(f.normal)).map((f, i) => <polygon key={i} points={path(f.points)} fill="#211d1b" />)}
+      <Posts shape={roof} eye={eye} front={false} />
 
       {walls.map(({ n, len, half }) => {
         const on = (u: number, z: number): P3 => [n[0] * half - n[1] * u, n[1] * half + n[0] * u, z];
@@ -235,12 +199,8 @@ const HouseDrawing = ({ plan, angle, onAngleChange, plot = true, dimensions, lab
           </g>
         );
       })}
-      {gables.filter((f) => facing(f.normal)).map((f, i) => <polygon key={i} points={path(f.points)} fill={lit(wall, f.normal)} />)}
-      {boards.filter((f) => facing(f.normal)).map((f, i) => <polygon key={i} points={path(f.points)} fill={shade(ROOF, 1.25)} />)}
-      {roof.filter((f) => facing(f.normal)).map((f, i) => {
-        const fill = lit(plan.roof === "flat" ? "#5a524d" : ROOF, f.normal);
-        return <polygon key={i} points={path(f.points)} fill={fill} stroke={shade(ROOF, 1.25)} strokeWidth={0.4} strokeLinejoin="round" />;
-      })}
+      <Posts shape={roof} eye={eye} front />
+      <RoofPaint shape={roof} eye={eye} wall={wall} roof={plan.roof === "flat" ? (coverOf(plan) === "planted" ? "#7f9a58" : "#8d8f8e") : ROOF_COLOURS[colourOf(plan)].color} edge={plan.roof === "flat" || wall === WALLS.charcoal.color ? "#d9d2c8" : "#f6f4ef"} />
       {plot && trees.filter((t) => t.front).map(tree)}
 
       {dimensions && walls.map(({ n, len, half }) => {

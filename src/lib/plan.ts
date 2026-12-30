@@ -1,17 +1,16 @@
+import { isRoofChoice, roofInWords, type RoofChoice } from "@/lib/roof";
 import { showLength, toFeet, toMetres } from "@/lib/units";
 
 export type PropertyType = "house" | "apartment";
 export type Quality = "basic" | "premium" | "luxury";
-export type Roof = "gable" | "hip" | "flat";
 export type Wall = "render" | "brick" | "timber" | "stone" | "charcoal";
 
-export interface Plan {
+export interface Plan extends RoofChoice {
   type: PropertyType;
   /** Footprint in feet */
   width: number;
   depth: number;
   floors: number;
-  roof: Roof;
   wall: Wall;
   quality: Quality;
   /** User's own cost per square metre; null uses the rate for the quality */
@@ -111,7 +110,7 @@ export const planSummary = (p: Plan) =>
     `${p.type === "house" ? "House" : "Apartment building"}, ${p.floors} ${p.floors === 1 ? "floor" : "floors"}`,
     `Footprint: ${showLength(p.width)} x ${showLength(p.depth)}`,
     `Floor area: ${floorArea(p).toLocaleString("en-US")} m²`,
-    `Roof: ${p.roof}. Walls: ${WALLS[p.wall].label.toLowerCase()}`,
+    `Roof: ${roofInWords(p)}. Walls: ${WALLS[p.wall].label.toLowerCase()}`,
     `Estimate: ${money(planCost(p))} at $${planRate(p)} per m²${p.customRate === null ? ` (${p.quality} finish)` : ""}`,
   ].join("\n");
 
@@ -125,7 +124,7 @@ export const isPlan = (v: unknown): v is Plan => {
     ["house", "apartment"].includes(p.type) &&
     p.quality in RATES &&
     p.wall in WALLS &&
-    ["gable", "hip", "flat"].includes(p.roof) &&
+    isRoofChoice(p) &&
     within(p.width, LIMITS.width) &&
     within(p.depth, LIMITS.depth) &&
     within(p.floors, LIMITS.floors) &&

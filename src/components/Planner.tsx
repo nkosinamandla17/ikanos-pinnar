@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import Choice from "@/components/Choice";
 import HouseModel from "@/components/HouseModel";
 import RangeField from "@/components/RangeField";
+import RoofPicker from "@/components/RoofPicker";
 import { DEFAULT_PLAN, LIMITS, STAGES, WALLS, floorArea, money, planCost, planRate, planSummary, type Plan, type Wall } from "@/lib/plan";
 import { toFeet, toMetres } from "@/lib/units";
 
@@ -44,7 +45,7 @@ const Planner = ({ plan, onChange, onSave }: PlannerProps) => {
     <section id="planner" aria-labelledby="planner-title">
       <div className="wrap pb-6">
         <div className="flex flex-col gap-4 rounded-[2rem] bg-[#c9cfd1] p-5 sm:p-10 lg:grid lg:gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-12">
-          <div className="flex flex-col max-lg:contents">
+          <div className="flex flex-col max-lg:contents lg:sticky lg:top-20 lg:self-start">
             <h1 id="planner-title" className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[0.98]">
               Plan your house before you build it
             </h1>
@@ -57,7 +58,7 @@ const Planner = ({ plan, onChange, onSave }: PlannerProps) => {
                 dimensions
                 evening={light === "evening"}
                 label={`Model of your plan: ${planSummary(plan)}`}
-                className="max-h-[31rem] w-full max-lg:max-h-[36svh]"
+                className="max-h-[min(31rem,56vh)] w-full max-lg:max-h-[36svh]"
               />
             </div>
             <div className="mx-auto w-full max-w-sm space-y-3">
@@ -78,7 +79,7 @@ const Planner = ({ plan, onChange, onSave }: PlannerProps) => {
               <RangeField id="plan-depth" label="Depth" value={half(plan.depth)} min={6.5} max={18} step={0.5} display={`${half(plan.depth)} m`} onChange={(m) => set({ depth: toFeet(m) })} />
               <RangeField id="plan-floors" label="Floors" value={plan.floors} min={LIMITS.floors[0]} max={LIMITS.floors[1]} display={String(plan.floors)} onChange={(floors) => set({ floors })} />
             </div>
-            <Choice legend="Roof" name="roof" value={plan.roof} onChange={(roof) => set({ roof })} options={[{ value: "gable", label: "Gable" }, { value: "hip", label: "Hip" }, { value: "flat", label: "Flat" }]} />
+            <RoofPicker name="roof" value={plan} onChange={({ roof, cover, roofColour }) => set({ roof, cover, roofColour })} />
             <Choice
               legend="Walls"
               name="wall"

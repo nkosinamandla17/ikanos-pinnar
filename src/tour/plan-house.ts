@@ -1,19 +1,21 @@
 import * as THREE from "three";
 import { ROOMS, lengthOf, roomsOf, shapeOf, type Kind, type PlanWall, type RoomKind, type Shape } from "@/lib/floor-plan";
 import { areasOf, depthAt, tilesOf, type Area } from "@/lib/outline";
-import type { Roof, Wall } from "@/lib/plan";
+import type { Wall } from "@/lib/plan";
+import { coverOf, type RoofChoice } from "@/lib/roof";
+import { VERANDA, roofShape, type RoofShape, type RoofSize, type Side } from "@/lib/roof-shape";
 import { showArea } from "@/lib/units";
-import { block, darkMetal, dispose, gloss, glow, layFeet, lightFromGarden, scanned, solid } from "./assets";
-import { WALL_FINISH, buildTree, collector, easel, foliage, interior, roofTiles, slab, type V3 } from "./house";
+import { darkMetal, dispose, gloss, glow, layFeet, lightFromGarden, scanned, solid } from "./assets";
+import { WALL_FINISH, buildTree, easel, foliage, interior } from "./house";
 import { furnish, readyFurniture } from "./furnish";
+import { THICK, buildSlopes, collector, flatTop } from "./roofs";
 
 /** A house built from the walls of a floor plan. Sizes are in feet; the bottom of the drawing faces +z, towards the viewer. */
-export interface PlanModel {
+export interface PlanModel extends RoofChoice {
   walls: PlanWall[];
   /** What each room is, by a spot inside it */
   rooms: { x: number; y: number; kind: RoomKind }[];
   floors: number;
-  roof: Roof;
   wall: Wall;
 }
 
@@ -22,7 +24,6 @@ const STOREY = 10;
 const BASE = 0.5;
 const HEAD = 7.4;
 const EAVES = 2;
-const PITCH = 0.5;
 const YARD = 10;
 const FOV = 26;
 
@@ -191,121 +192,40 @@ const buildWalls = (walls: PlanWall[], shape: Shape, { floors, wall }: PlanModel
   return { group, outer, doorways };
 };
 
-/** Roof, as one roof over each rectangle of the building. Where they cross, the higher one shows, which makes the valleys. */
-const buildRoof = (areas: Area[], { roof, wall, floors }: PlanModel, outer: THREE.Material) => {
-  const group = new THREE.Group();
-  const H = floors * STOREY;
-  if (roof === "flat") {
-    const edge = new THREE.MeshStandardMaterial({ color: wall === "render" || wall === "brick" ? "#f3f1ec" : "#2f3235", roughness: 0.7 });
-    const top = new THREE.MeshStandardMaterial({ color: "#8d8f8e", roughness: 1 });
-    for (const [x0, z0, x1, z1] of areas) {
-      const [w, d, x, z] = [x1 - x0 + EAVES * 2, z1 - z0 + EAVES * 2, (x0 + x1) / 2, (z0 + z1) / 2];
-      group.add(block(w, 1.2, d, edge, x, H, z, 0.04), solid(new THREE.BoxGeometry(w - 0.8, 0.06, d - 0.8), top, x, H + 1.2, z));
-    }
-    return group;
+/** Where an extra wing goes on a house that is one plain box: over the front door, if there is room */
+const wingFor = ([x0, z0, x1, z1]: Area, roof: PlanModel["roof"], doorways: Doorway[]): RoofSize["wing"] => {
+  const door = doorways.filter((d) => d.fill === "door" || d.fill === "double").sort((a, b) => b.nz + b.w * 0.15 - (a.nz + a.w * 0.15))[0];
+  const side: Side = !door || door.nz > 0.7 ? "front" : door.nz < -0.7 ? "back" : door.nx > 0 ? "right" : "left";
+  const across = side === "front" || side === "back";
+  const [from, to, deep] = across ? [x0, x1, z1 - z0] : [z0, z1, x1 - x0];
+  const half = roof === "valley" ? Math.min(6.5, (to - from) * 0.24, deep * 0.3) : Math.min((to - from) * 0.24, deep * 0.42);
+  const spot = door ? (across ? door.x : door.z) : from + (to - from) * 0.34;
+  return { side, at: Math.min(to - half - EAVES, Math.max(from + half + EAVES, spot)), half, reach: roof === "valley" ? 5 : 0.6 };
+};
+const roofOf = (areas: Area[], { roof, floors }: PlanModel, doorways: Doorway[]) =>
+  roofShape(roof, { areas, height: floors * STOREY, over: EAVES, wing: areas.length === 1 ? wingFor(areas[0], roof, doorways) : undefined });
+
+const buildRoof = (areas: Area[], model: PlanModel, shape: RoofShape, outer: THREE.Material, evening: boolean, doorways: Doorway[]) => {
+  if (model.roof === "flat") {
+    const edge = new THREE.MeshStandardMaterial({ color: model.wall === "render" || model.wall === "brick" ? "#f3f1ec" : "#2f3235", roughness: 0.7 });
+    return flatTop(areas.map(([a, b, c, d]) => [a - EAVES, b - EAVES, c + EAVES, d + EAVES]), model.floors * STOREY, 1.2, edge, coverOf(model) === "planted");
   }
-  const hip = roof === "hip";
-  const tiles = hip ? roofTiles("#a8492c", "#e08a66") : roofTiles("#3a3d41", "#85888d");
-  const edge = new THREE.MeshStandardMaterial({ color: hip ? "#f6f4ef" : "#2f3235", roughness: 0.6 });
-  const cap = new THREE.MeshStandardMaterial({ color: hip ? "#a14d31" : "#2f3235", roughness: 0.85 });
-  const thick = 0.5;
-  const line = (p: THREE.Vector3, q: THREE.Vector3, radius: number, material: THREE.Material) => {
-    const length = p.distanceTo(q);
-    if (length < 0.3) return;
-    const mesh = solid(new THREE.CylinderGeometry(radius, radius, length, 8), material);
-    mesh.position.copy(p).add(q).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
-    group.add(mesh);
-  };
-  /** Draws only the parts of a line that can be seen: a ridge that isn't buried in a higher roof */
-  const visible = (from: V3, to: V3, radius: number, material: THREE.Material, shows: (x: number, z: number, dx: number, dz: number) => boolean) => {
-    const [p, q] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
-    const n = Math.max(1, Math.ceil(p.distanceTo(q) / 0.8));
-    const flat = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-    const [dx, dz] = [-(q.z - p.z) / flat, (q.x - p.x) / flat];
-    let start = -1;
-    for (let i = 0; i <= n; i++) {
-      const m = p.clone().lerp(q, Math.min(1, (i + 0.5) / n));
-      if (i < n && shows(m.x, m.z, dx, dz)) { if (start < 0) start = i; continue; }
-      if (start >= 0) line(p.clone().lerp(q, start / n), p.clone().lerp(q, i / n), radius, material);
-      start = -1;
-    }
-  };
-  if (hip) {
-    const wide = areas.map(([a, b, c, d]): Area => [a - EAVES, b - EAVES, c + EAVES, d + EAVES]);
-    const low = H - EAVES * PITCH + thick;
-    const crest = (x: number, z: number, dx: number, dz: number) => depthAt(wide, x, z) - (depthAt(wide, x + dx, z + dz) + depthAt(wide, x - dx, z - dz)) / 2 > 0.2;
-    const outerEdge = (x: number, z: number, dx: number, dz: number) => depthAt(wide, x + dx * 0.6, z + dz * 0.6) === 0 || depthAt(wide, x - dx * 0.6, z - dz * 0.6) === 0;
-    for (const [x0, z0, x1, z1] of wide) {
-      const half = Math.min(x1 - x0, z1 - z0) / 2;
-      const top = low + half * PITCH;
-      const alongX = x1 - x0 >= z1 - z0;
-      const [r0, r1]: V3[] = alongX ? [[x0 + half, top, (z0 + z1) / 2], [x1 - half, top, (z0 + z1) / 2]] : [[(x0 + x1) / 2, top, z0 + half], [(x0 + x1) / 2, top, z1 - half]];
-      const [nw, ne, se, sw]: V3[] = [[x0, low, z0], [x1, low, z0], [x1, low, z1], [x0, low, z1]];
-      const faces: V3[][] = alongX ? [[nw, ne, r1, r0], [sw, se, r1, r0], [nw, sw, r0], [ne, se, r1]] : [[nw, sw, r1, r0], [ne, se, r1, r0], [nw, ne, r0], [sw, se, r1]];
-      for (const f of faces) group.add(slab(f, thick, tiles, edge));
-      for (const [corner, end] of alongX ? [[nw, r0], [sw, r0], [ne, r1], [se, r1]] : [[nw, r0], [ne, r0], [sw, r1], [se, r1]]) visible(corner, end, 0.22, cap, crest);
-      visible(r0, r1, 0.25, cap, crest);
-      for (const [p, q] of [[nw, ne], [ne, se], [se, sw], [sw, nw]]) visible([p[0], low - 0.28, p[2]], [q[0], low - 0.28, q[2]], 0.2, edge, outerEdge);
-    }
-    return group;
-  }
-  // Gables: the main roof first, then one over each part that sticks out, running into it
-  const used: Area[] = [];
-  const covered = (x: number, z: number) => used.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
-  const [main] = areas;
-  for (const area of areas) {
-    let [x0, z0, x1, z1] = area;
-    let bare = 0;
-    for (let i = 0.05; i < 1; i += 0.1) for (let j = 0.05; j < 1; j += 0.1) if (!covered(x0 + (x1 - x0) * i, z0 + (z1 - z0) * j)) bare++;
-    if (used.length && bare < 4) continue;
-    let alongX = x1 - x0 >= z1 - z0;
-    let [open0, open1] = [true, true];
-    if (area !== main) {
-      const [a, b, c, d] = main;
-      const [sideways, ahead] = [Math.max(a - x0, x1 - c), Math.max(b - z0, z1 - d)];
-      alongX = sideways > ahead;
-      // Stop at the main ridge instead of coming out on the far side
-      const [cx, cz] = [(a + c) / 2, (b + d) / 2];
-      if (alongX && x0 < c && x1 > a) { if (x1 > c && x0 >= a - 0.5) { x0 = Math.max(x0, cx); open0 = false; } else if (x0 < a && x1 <= c + 0.5) { x1 = Math.min(x1, cx); open1 = false; } }
-      if (!alongX && z0 < d && z1 > b) { if (z1 > d && z0 >= b - 0.5) { z0 = Math.max(z0, cz); open0 = false; } else if (z0 < b && z1 <= d + 0.5) { z1 = Math.min(z1, cz); open1 = false; } }
-    }
-    used.push(area);
-    const [A0, A1, B0, B1] = alongX ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
-    const half = (B1 - B0) / 2;
-    const mid = (B0 + B1) / 2;
-    const rise = half * PITCH;
-    const at = (a: number, b: number, y: number): V3 => (alongX ? [a, y, b] : [b, y, a]);
-    const [e0, e1] = [A0 - (open0 ? 1.4 : 0), A1 + (open1 ? 1.4 : 0)];
-    const [low, top] = [H - EAVES * PITCH + thick, H + rise + thick];
-    for (const s of [-1, 1]) {
-      group.add(slab([at(e0, mid + s * (half + EAVES), low), at(e1, mid + s * (half + EAVES), low), at(e1, mid, top), at(e0, mid, top)], thick, tiles, edge));
-      line(new THREE.Vector3(...at(e0, mid + s * (half + EAVES + 0.12), low - 0.28)), new THREE.Vector3(...at(e1, mid + s * (half + EAVES + 0.12), low - 0.28)), 0.2, edge);
-    }
-    line(new THREE.Vector3(...at(e0, mid, top)), new THREE.Vector3(...at(e1, mid, top)), 0.25, cap);
-    for (const [a, shown, out] of [[A0, open0, -1], [A1, open1, 1]] as [number, boolean, number][]) {
-      if (!shown) continue;
-      const shape = new THREE.Shape([[-half, 0], [half, 0], [0, rise]].map(([p, q]) => new THREE.Vector2(p, q)));
-      const gable = solid(new THREE.ShapeGeometry(shape), outer, ...at(a, mid, H));
-      gable.rotation.y = alongX ? (out * Math.PI) / 2 : out === 1 ? 0 : Math.PI;
-      layFeet(gable.geometry);
-      group.add(gable);
-    }
-  }
-  return group;
+  // Posts stay out of the way of the doors
+  const clear = (x: number, z: number) => doorways.every((d) => d.fill === "window" || d.fill === "open" || (x - d.x) * d.nx + (z - d.z) * d.nz < 0 || Math.abs((x - d.x) * d.nz - (z - d.z) * d.nx) > d.w / 2 + 0.8);
+  return buildSlopes({ choice: model, shape, wall: outer, evening, clear });
 };
 
-const buildGarden = (areas: Area[], doorways: Doorway[], box: Area) => {
+const buildGarden = (areas: Area[], doorways: Doorway[], box: Area, yard: number, under: number) => {
   const group = new THREE.Group();
   const parts = collector();
-  const [x0, z0, x1, z1] = [box[0] - YARD, box[1] - YARD, box[2] + YARD, box[3] + YARD];
+  const [x0, z0, x1, z1] = [box[0] - yard, box[1] - yard, box[2] + yard, box[3] + yard];
   const grass = scanned("grass", { until: "#6f7f4a", color: "#a9cc84", roughness: 1 });
   const paving = scanned("tile", { until: "#c9c6bf", color: "#dadbdb", roughness: 0.8 });
   const dark = scanned("tile", { until: "#7b7e82", color: "#8d9195", roughness: 0.6 });
   const lawn = solid(layFeet(lying([x0, z0, x1, z1], 0)), grass);
   lawn.castShadow = false;
   group.add(lawn, solid(new THREE.BoxGeometry(x1 - x0, 2, z1 - z0), new THREE.MeshStandardMaterial({ color: "#6b5a4a", roughness: 1 }), (x0 + x1) / 2, -1.02, (z0 + z1) / 2));
-  areas.forEach(([a, b, c, d], n) => parts.box(paving, [c - a + 5, 0.1 + n * 0.004, d - b + 5, (a + c) / 2, 0, (b + d) / 2]));
+  areas.forEach(([a, b, c, d], n) => parts.box(paving, [c - a + under * 2, 0.1 + n * 0.004, d - b + under * 2, (a + c) / 2, 0, (b + d) / 2]));
   /** Paving from a door straight out to the edge of the plot */
   const lane = ({ x, z, nx, nz }: Doorway, w: number, material: THREE.Material, gap: number) => {
     const long = Math.abs(nx) > 0.7 ? (nx > 0 ? x1 - x : x - x0) : nz > 0 ? z1 - z : z - z0;
@@ -330,7 +250,7 @@ const buildGarden = (areas: Area[], doorways: Doorway[], box: Area) => {
   const shrubs: THREE.Vector4[] = [];
   for (const [a, , c, d] of areas.slice(0, 1)) for (let x = a + 1.5; x < c - 1; x += 2.6) {
     if (outside.concat(garages).some((o) => o.nz > 0.7 && Math.abs(o.x - x) < o.w / 2 + 1.8) || depthAt(areas, x, d + 1.6) > 0) continue;
-    shrubs.push(new THREE.Vector4(x, 0.75, d + 1.7, 0.85));
+    shrubs.push(new THREE.Vector4(x, 0.75, d + (under > 3 ? under + 1 : 1.7), 0.85));
   }
   if (shrubs.length) group.add(foliage(shrubs, 120, 0.2, 5, -0.2));
   parts.into(group);
@@ -441,9 +361,13 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
     const zs = walls.flatMap((w) => [w.a[1], w.b[1]]);
     const box: Area = [Math.min(...xs) - 0.4, Math.min(...zs) - 0.4, Math.max(...xs) + 0.4, Math.max(...zs) + 0.4];
     const tall = inside ? STOREY : model.floors * STOREY;
-    const rise = inside ? 0 : model.roof === "flat" ? 1.3 : Math.max(0, ...areas.map(([a, b, c, d]) => Math.min(c - a, d - b) / 2)) * PITCH + 1;
-    size = { reach: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 1.5, top: tall + rise, plot: Math.hypot(box[2] - box[0] + (inside ? 5 : YARD * 2), box[3] - box[1] + (inside ? 5 : YARD * 2)) / 2 };
     const { group, outer, doorways } = buildWalls(walls, shape, model, inside, evening);
+    const roof = roofOf(areas, model, doorways);
+    // A veranda needs more garden around it
+    const veranda = model.roof === "bonnet";
+    const yard = inside ? 2.5 : veranda ? YARD + VERANDA - 1 : YARD;
+    const past = inside || !veranda ? 1.5 : VERANDA + 1;
+    size = { reach: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + past, top: inside ? tall : model.roof === "flat" ? tall + 1.3 : roof.top + THICK, plot: Math.hypot(box[2] - box[0] + yard * 2, box[3] - box[1] + yard * 2) / 2 };
     house.add(group);
     const { rooms, ids } = roomsOf(shape);
     const floor = collector();
@@ -466,7 +390,7 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
       base.castShadow = false;
       house.add(base);
     } else {
-      house.add(buildRoof(areas, model, outer), buildGarden(areas, doorways, box));
+      house.add(buildRoof(areas, model, roof, outer, evening, doorways), buildGarden(areas, doorways, box, yard, veranda ? VERANDA : 2.5));
     }
     floor.into(house);
     names = rooms.map((r, n) => ({ x: r.x, z: r.y, text: ROOMS[kinds[n]], note: showArea(r.area), wide: r.area }));

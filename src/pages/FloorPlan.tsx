@@ -9,15 +9,17 @@ import PartPicker from "@/components/PartPicker";
 import PlanEditor from "@/components/PlanEditor";
 import PlanHouse, { type View } from "@/components/PlanHouse";
 import RangeField from "@/components/RangeField";
+import RoofPicker from "@/components/RoofPicker";
 import { Section, SelectField } from "@/components/kit";
 import { useStored } from "@/hooks/use-stored";
 import { ROOMS, guessKinds, inFeet, isFloorPlan, roomsOf, shapeOf, spanOf, type FloorPlan as Plan, type Kind, type PlanWall, type RoomKind } from "@/lib/floor-plan";
 import type { OpenPlan, Part } from "@/lib/open-plan";
-import { RATES, WALLS, money, type Quality, type Roof, type Wall } from "@/lib/plan";
+import { RATES, WALLS, money, type Quality, type Wall } from "@/lib/plan";
+import { isRoofChoice, type RoofChoice } from "@/lib/roof";
 import { showArea, showLength, toMetres, toSquareMetres } from "@/lib/units";
 
-interface Style { roof: Roof; wall: Wall; quality: Quality }
-const isStyle = (v: unknown): v is Style => { const s = v as Style; return !!s && ["gable", "hip", "flat"].includes(s.roof) && s.wall in WALLS && s.quality in RATES; };
+interface Style extends RoofChoice { wall: Wall; quality: Quality }
+const isStyle = (v: unknown): v is Style => { const s = v as Style; return isRoofChoice(s) && s.wall in WALLS && s.quality in RATES; };
 const isSaved = (v: unknown): v is Plan | null => v === null || isFloorPlan(v);
 const VIEWS: Record<"outside" | "inside", View> = { outside: { angle: 325, tilt: 20, zoom: 1 }, inside: { angle: 340, tilt: 52, zoom: 1 } };
 
@@ -96,7 +98,7 @@ const FloorPlan = () => {
     const named = rooms.map((r, i) => ({ ...r, kind: spots.find((s) => s.room === r.id)?.kind ?? guesses[i] }));
     return { walls, rooms: named, area: shape.inside, toPicture: (rx: number, ry: number) => ({ x: x + rx / plan.feet, y: y + ry / plan.feet }) };
   }, [plan]);
-  const model = useMemo(() => built && plan && { walls: built.walls, rooms: built.rooms.map(({ x, y, kind }) => ({ x, y, kind })), floors: plan.floors, roof: style.roof, wall: style.wall }, [built, plan, style.roof, style.wall]);
+  const model = useMemo(() => built && plan && { walls: built.walls, rooms: built.rooms.map(({ x, y, kind }) => ({ x, y, kind })), floors: plan.floors, roof: style.roof, cover: style.cover, roofColour: style.roofColour, wall: style.wall }, [built, plan, style.roof, style.cover, style.roofColour, style.wall]);
   const look = useMemo(() => ({ inside, evening }), [inside, evening]);
 
   const nameRoom = (id: number, kind: RoomKind) => {
@@ -173,7 +175,7 @@ const FloorPlan = () => {
       {upload}
       <div className="wrap pb-10">
         <div ref={result} tabIndex={-1} className="grid gap-5 rounded-[2rem] bg-[#c9cfd1] p-5 outline-none sm:p-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
-          <div className="min-w-0">
+          <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h1 className="font-display text-[clamp(2.2rem,4vw,3.25rem)] leading-none">Your house in 3D</h1>
               <div className="flex flex-wrap gap-2">
@@ -208,7 +210,7 @@ const FloorPlan = () => {
               <p className="mt-1.5 text-sm text-muted-foreground">{showArea(total)} at ${RATES[style.quality]} per m², without land and council fees</p>
             </div>
             <Choice legend="Finish quality" name="plan-quality" value={style.quality} onChange={(quality) => setStyle({ ...style, quality })} options={[{ value: "basic", label: "Basic" }, { value: "premium", label: "Premium" }, { value: "luxury", label: "Luxury" }]} />
-            <Choice legend="Roof" name="plan-roof" value={style.roof} onChange={(roof) => setStyle({ ...style, roof })} options={[{ value: "hip", label: "Hip" }, { value: "gable", label: "Gable" }, { value: "flat", label: "Flat" }]} />
+            <RoofPicker name="plan-roof" value={style} onChange={({ roof, cover, roofColour }) => setStyle({ ...style, roof, cover, roofColour })} />
             <Choice legend="Walls" name="plan-wall" value={style.wall} onChange={(wall) => setStyle({ ...style, wall })} options={(Object.keys(WALLS) as Wall[]).map((w) => ({ value: w, label: w[0].toUpperCase() + w.slice(1), swatch: WALLS[w].color }))} />
             <div>
               <Choice legend="Floors" name="plan-floors" value={String(plan.floors)} onChange={(n) => change({ floors: Number(n) })} options={["1", "2", "3"].map((n) => ({ value: n, label: n }))} />
