@@ -4,14 +4,14 @@ import { withRent, type Lease, type Portfolio, type RoomKind, type Ticket, type 
 import { BUY_STEPS, type CheckId, type Checks, type Entry, type Sale } from "@/lib/sales";
 import { toFeet, toSquareFeet } from "@/lib/units";
 
-const unit = (id: string, name: string, address: string, beds: number, baths: number, area: number, rent: number, w: number, d: number, more: [RoomKind, number, number][]): Unit =>
-  ({ id, name, address, beds, baths, sqft: toSquareFeet(area), rent, room: { w: toFeet(w), d: toFeet(d), h: toFeet(2.75), more: more.map(([kind, x, y]) => ({ kind, w: toFeet(x), d: toFeet(y) })) }, listed: true });
+const unit = (id: string, code: string, name: string, address: string, beds: number, baths: number, area: number, rent: number, w: number, d: number, more: [RoomKind, number, number][]): Unit =>
+  ({ id, code, name, address, beds, baths, sqft: toSquareFeet(area), rent, room: { w: toFeet(w), d: toFeet(d), h: toFeet(2.75), more: more.map(([kind, x, y]) => ({ kind, w: toFeet(x), d: toFeet(y) })) }, listed: true });
 
 /** Example portfolio, dated around the day it is created. Every person and address is made up. */
 export const samplePortfolio = (day = today()): Portfolio => {
   const first = `${monthOf(day)}-01`;
-  const lease = (id: string, unitId: string, tenant: string, startedMonths: number, endsMonths: number, rent: number): Lease => ({
-    id, unitId, tenant, email: `${tenant.split(" ")[0].toLowerCase()}@example.com`, offer: null,
+  const lease = (id: string, unitId: string, tenant: string, startedMonths: number, endsMonths: number, rent: number, joined = true): Lease => ({
+    id, unitId, tenant, email: `${tenant.split(" ")[0].toLowerCase()}@example.com`, offer: null, joined: joined ? addDays(addMonths(first, -startedMonths), 1) : null,
     terms: [{ start: addMonths(first, -startedMonths), end: addDays(addMonths(first, endsMonths), -1), rent }],
   });
   const ticket = (id: string, unitId: string, title: string, daysAgo: number, rest: Partial<Ticket>): Ticket => ({
@@ -27,23 +27,25 @@ export const samplePortfolio = (day = today()): Portfolio => {
     ({ id, accountId, kind, label, detail, amount, fee, date: addDays(day, -daysAgo), status, settled: status === "confirmed" || status === "paid" ? addDays(day, 1 - daysAgo) : null, photo: null });
   const base: Portfolio = {
     units: [
-      unit("u1", "Msasa 101", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 480, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
-      unit("u2", "Msasa 102", "12 Msasa Avenue, Avondale, Harare", 2, 1, 80, 680, 5.5, 4.6, [["bedroom", 4, 3.6], ["bedroom", 3.3, 3.1], ["bathroom", 2.4, 2.6]]),
-      unit("u3", "Msasa 201", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 490, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
-      unit("u4", "Msasa 202", "12 Msasa Avenue, Avondale, Harare", 2, 2, 85, 750, 5.8, 4.9, [["bedroom", 4.2, 3.8], ["bedroom", 3.4, 3.2], ["bathroom", 2.6, 2.6], ["bathroom", 2, 2.4]]),
-      unit("u5", "Jacaranda 3A", "80 Jacaranda Road, Borrowdale, Harare", 2, 2, 91, 850, 6.1, 4.9, [["bedroom", 4.4, 3.9], ["bedroom", 3.5, 3.4], ["bathroom", 2.7, 2.7], ["bathroom", 2.1, 2.4]]),
-      unit("u6", "Jacaranda 3B", "80 Jacaranda Road, Borrowdale, Harare", 3, 2, 115, 1100, 6.7, 5.5, [["kitchen", 4.2, 3.8], ["bedroom", 4.6, 4], ["bedroom", 3.6, 3.4], ["bedroom", 3.3, 3.2], ["bathroom", 2.8, 2.8], ["bathroom", 2.1, 2.4]]),
-      unit("u7", "Jacaranda 4A", "80 Jacaranda Road, Borrowdale, Harare", 1, 1, 65, 600, 5.2, 4.6, [["bedroom", 4, 3.6], ["bathroom", 2.4, 2.5]]),
-      unit("u8", "Mukwa House", "5 Mukwa Lane, Hillside, Bulawayo", 3, 2, 136, 900, 7.3, 5.5, [["kitchen", 4.6, 4], ["bedroom", 5, 4.4], ["bedroom", 4, 3.6], ["bedroom", 3.6, 3.5], ["bathroom", 3.2, 3], ["bathroom", 2.4, 2.6]]),
+      unit("u1", "MSA-4K7P", "Msasa 101", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 480, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
+      unit("u2", "MSA-9T2H", "Msasa 102", "12 Msasa Avenue, Avondale, Harare", 2, 1, 80, 680, 5.5, 4.6, [["bedroom", 4, 3.6], ["bedroom", 3.3, 3.1], ["bathroom", 2.4, 2.6]]),
+      unit("u3", "MSA-R6W3", "Msasa 201", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 490, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
+      unit("u4", "MSA-7XQ5", "Msasa 202", "12 Msasa Avenue, Avondale, Harare", 2, 2, 85, 750, 5.8, 4.9, [["bedroom", 4.2, 3.8], ["bedroom", 3.4, 3.2], ["bathroom", 2.6, 2.6], ["bathroom", 2, 2.4]]),
+      unit("u5", "JAC-3M8D", "Jacaranda 3A", "80 Jacaranda Road, Borrowdale, Harare", 2, 2, 91, 850, 6.1, 4.9, [["bedroom", 4.4, 3.9], ["bedroom", 3.5, 3.4], ["bathroom", 2.7, 2.7], ["bathroom", 2.1, 2.4]]),
+      unit("u6", "JAC-W5N9", "Jacaranda 3B", "80 Jacaranda Road, Borrowdale, Harare", 3, 2, 115, 1100, 6.7, 5.5, [["kitchen", 4.2, 3.8], ["bedroom", 4.6, 4], ["bedroom", 3.6, 3.4], ["bedroom", 3.3, 3.2], ["bathroom", 2.8, 2.8], ["bathroom", 2.1, 2.4]]),
+      unit("u7", "JAC-6P4T", "Jacaranda 4A", "80 Jacaranda Road, Borrowdale, Harare", 1, 1, 65, 600, 5.2, 4.6, [["bedroom", 4, 3.6], ["bathroom", 2.4, 2.5]]),
+      unit("u8", "MUK-2H7V", "Mukwa House", "5 Mukwa Lane, Hillside, Bulawayo", 3, 2, 136, 900, 7.3, 5.5, [["kitchen", 4.6, 4], ["bedroom", 5, 4.4], ["bedroom", 4, 3.6], ["bedroom", 3.6, 3.5], ["bathroom", 3.2, 3], ["bathroom", 2.4, 2.6]]),
     ],
     leases: [
       lease("l1", "u1", "Rudo Chikafu", 31, 2, 450),
       lease("l2", "u2", "Tendai Mhaka", 10, 2, 700),
-      lease("l3", "u3", "Nomsa Dube", 7, 5, 490),
+      lease("l3", "u3", "Nomsa Dube", 7, 5, 490, false),
       lease("l5", "u5", "Farai Gumbo", 21, 3, 810),
       lease("l6", "u6", "Thandiwe Ncube", 4, 8, 1100),
-      lease("l8", "u8", "Blessing Marufu", 28, 8, 870),
+      lease("l8", "u8", "Blessing Marufu", 28, 8, 870, false),
     ],
+    // Nomsa has a link but hasn't opened it. Blessing was never sent one.
+    invites: [{ id: "i1", leaseId: "l3", token: "sample-invitation-for-nomsa", created: addDays(day, -4), expires: addDays(day, 10), status: "sent" }],
     payments: [],
     tickets: [
       ticket("t1", "u2", "Kitchen tap is leaking under the sink", 2, { category: "plumbing", priority: "high" }),

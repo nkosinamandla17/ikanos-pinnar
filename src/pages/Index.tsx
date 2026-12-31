@@ -57,7 +57,7 @@ const Index = () => {
     <>
       <nav aria-label="House planner" className="pb-2">
         <ul className="wrap flex overflow-x-auto">
-          {SECTIONS.map(([href, label]) => <li key={href} className={href === "#directory" ? "max-lg:hidden" : "shrink-0"}><a href={href} className="mr-5 flex min-h-11 items-center whitespace-nowrap underline underline-offset-4 -outline-offset-2">{label}</a></li>)}
+          {SECTIONS.map(([href, label]) => <li key={href} className={href === "#directory" ? "max-lg:hidden" : "shrink-0"}><a href={href} className="mr-5 flex min-h-12 min-w-12 items-center whitespace-nowrap underline underline-offset-4 -outline-offset-2">{label}</a></li>)}
         </ul>
       </nav>
         <Planner plan={plan} onChange={setPlan} onSave={startProject} />

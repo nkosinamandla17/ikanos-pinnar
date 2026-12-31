@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 
-/** What another page can send along: open the form for a new one, or look for these words */
-interface Sent { add?: boolean; find?: string }
+/** What another page can send along: open the form for a new one, look for these words, or invite the tenant with this lease */
+interface Sent { add?: boolean; find?: string; invite?: string }
 
 /** Runs each time someone is sent here with something to do, also when this page is already open. Not on Back or reload. */
 export const useArrival = (act: (sent: Sent) => void) => {

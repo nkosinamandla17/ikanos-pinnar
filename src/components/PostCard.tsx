@@ -37,7 +37,7 @@ export const PostCard = ({ post, full = false }: { post: Post; full?: boolean })
         {post.body && <p className={full ? "mt-4 whitespace-pre-line text-lg" : "mt-2 line-clamp-4 whitespace-pre-line"}>{post.body}</p>}
       </div>
       {post.kind === "tweet" && <Embed post={post} />}
-      {post.link && <a className="inline-flex min-h-11 items-center gap-2 self-start font-semibold underline underline-offset-4" href={post.link} target="_blank" rel="noreferrer">{post.kind === "news" ? "Read the original" : post.kind === "video" ? "Watch on YouTube" : "Open on X"}<ExternalLink className="h-4 w-4" aria-hidden /><span className="sr-only">: {post.title}</span></a>}
+      {post.link && <a className="inline-flex min-h-12 items-center gap-2 self-start font-semibold underline underline-offset-4" href={post.link} target="_blank" rel="noreferrer">{post.kind === "news" ? "Read the original" : post.kind === "video" ? "Watch on YouTube" : "Open on X"}<ExternalLink className="h-4 w-4" aria-hidden /><span className="sr-only">: {post.title}</span></a>}
     </article>
   );
 };

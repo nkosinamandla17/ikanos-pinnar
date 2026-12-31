@@ -3,6 +3,7 @@ import { Plus, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import TicketDialog, { PRIORITY_TONE, PRIORITY_WORD, PinnedPhoto } from "@/components/TicketDialog";
+import Code from "@/components/Code";
 import { Field, Modal, PageHead, Row, Rows, Section, Tag } from "@/components/kit";
 import { useArrival } from "@/hooks/use-arrival";
 import { usePortfolio } from "@/hooks/use-portfolio";
@@ -32,6 +33,7 @@ const Maintenance = () => {
   const [adding, setAdding] = useState(false);
   useArrival((sent) => { if (sent.add) setAdding(true); });
   const [editing, setEditing] = useState<{ ticket: Ticket; step: "book" | "finish" | "photo" } | null>(null);
+  const code = (id: string) => <Code>{data.units.find((u) => u.id === id)?.code}</Code>;
   const unitName = (id: string) => data.units.find((u) => u.id === id)?.name ?? "Removed home";
   const open = data.tickets.filter((t) => t.status !== "done").sort((a, b) => ORDER[a.priority] - ORDER[b.priority] || (a.created < b.created ? -1 : 1));
   const done = data.tickets.filter((t) => t.status === "done").sort((a, b) => ((a.closed ?? "") < (b.closed ?? "") ? 1 : -1));
@@ -75,7 +77,7 @@ const Maintenance = () => {
                 <div>
                   <h3 className="text-lg font-semibold">{t.title}</h3>
                   <p className="text-muted-foreground">
-                    {unitName(t.unitId)}, {t.category}. {t.status === "scheduled" && t.visit ? `${t.vendor} visits ${showDate(t.visit)}.` : `Reported ${showDate(t.created)}${t.source === "tenant" ? " by the tenant" : t.source === "sensor" ? " from a sensor" : ""}.`}
+                    {unitName(t.unitId)} {code(t.unitId)}, {t.category}. {t.status === "scheduled" && t.visit ? `${t.vendor} visits ${showDate(t.visit)}.` : `Reported ${showDate(t.created)}${t.source === "tenant" ? " by the tenant" : t.source === "sensor" ? " from a sensor" : ""}.`}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -94,7 +96,7 @@ const Maintenance = () => {
               const listed = open.some((t) => t.source === "sensor" && t.unitId === s.unitId && t.category === s.category);
               return (
                 <Row key={s.id} className="md:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)_10rem]">
-                  <div><h3 className="text-lg font-semibold">{s.device}, {unitName(s.unitId)}</h3><p className="text-muted-foreground">{s.metric}</p></div>
+                  <div><h3 className="text-lg font-semibold">{s.device}, {unitName(s.unitId)} {code(s.unitId)}</h3><p className="text-muted-foreground">{s.metric}</p></div>
                   <Trace sensor={s} alert={alert} />
                   <p>{alert && <TriangleAlert className="mr-1.5 inline h-4 w-4 -translate-y-px text-destructive" aria-hidden />}{alert ? <><strong>{latest.toFixed(1)} {s.suffix}</strong>, usually {usual.toFixed(1)}. Check it before it fails.</> : `Normal, about ${usual.toFixed(1)} ${s.suffix}.`}</p>
                   {alert && <Button variant="outline" className="h-11" disabled={listed} onClick={() => inspect(s, usual, latest)}>{listed ? "Inspection listed" : "Add inspection"}</Button>}
@@ -106,7 +108,7 @@ const Maintenance = () => {
         <Section title="Finished">
           <Rows>
             {done.map((t) => (
-              <Row key={t.id} className="grid-cols-[minmax(0,1fr)_auto]"><div><p>{t.title}</p><p className="text-muted-foreground">{unitName(t.unitId)}, {t.vendor || "no contractor"}, {t.closed && showDate(t.closed)}</p></div><p className="font-semibold tabular-nums">{money(t.cost)}</p></Row>
+              <Row key={t.id} className="grid-cols-[minmax(0,1fr)_auto]"><div><p>{t.title}</p><p className="text-muted-foreground">{unitName(t.unitId)} {code(t.unitId)}, {t.vendor || "no contractor"}, {t.closed && showDate(t.closed)}</p></div><p className="font-semibold tabular-nums">{money(t.cost)}</p></Row>
             ))}
             {!done.length && <Row>Finished repairs appear here.</Row>}
           </Rows>

@@ -1,84 +1,88 @@
-import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
+import { useState } from "react";
+import { ArrowRight, House, KeyRound, PiggyBank } from "lucide-react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/kit";
+import AuthForm, { type AuthMode } from "@/components/AuthForm";
+import Choice from "@/components/Choice";
+import { PageHead } from "@/components/kit";
 import tower from "@/assets/web/tower-900.webp";
+import { useLinks } from "@/hooks/use-links";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { START, roleOf } from "@/lib/role";
-import { supabase } from "@/lib/supabase";
+import { NAMES, ROLES, START, isRole, sideOf, type Role } from "@/lib/role";
 
-type Mode = "in" | "up" | "forgot";
 const TITLES = { in: "Sign in", up: "Create an account", forgot: "Reset your password", new: "Choose a new password" };
-const BUTTONS = { in: "Sign in", up: "Create account", forgot: "Email me a link", new: "Save password" };
 
-const problem = (code?: string) => ({
-  invalid_credentials: "That email and password don't match. Try again, or reset your password.",
-  email_not_confirmed: "Confirm your email first. Look for our message in your inbox.",
-  weak_password: "Choose a longer or less common password.",
-  over_email_send_rate_limit: "Too many emails were sent just now. Wait a while and try again.",
-  over_request_rate_limit: "Too many tries. Wait a few minutes and try again.",
-  same_password: "Choose a password you haven't used here before.",
-}[code ?? ""] ?? "That didn't work. Check your connection and try again.");
+const DOORS = {
+  owner: [KeyRound, "See every home, who lives there, the rent and the repairs, and send a tenant an invitation."],
+  tenant: [House, "See one home: the rent to pay, the repairs, and messages with the property owner."],
+  client: [PiggyBank, "See the money held for a building project abroad, and approve each payment."],
+} as const;
+
+/** Nobody signs in to the demo, so the sides are simply doors */
+const Doors = () => (
+  <>
+    <PageHead title="Choose a side">Property owners and tenants each have their own side, with their own pages. In this demo you can open them all. The people and homes are made up.</PageHead>
+    <ul className="wrap grid gap-4 pb-14 lg:grid-cols-3">
+      {ROLES.map((r) => {
+        const [Icon, text] = DOORS[r];
+        return (
+          <li key={r}>
+            <Link to={START[r]} className="group flex h-full flex-col items-start rounded-3xl bg-card p-6 hover:outline hover:outline-2 hover:outline-foreground">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-secondary text-secondary-foreground"><Icon className="h-5 w-5" aria-hidden /></span>
+              <h2 className="mt-5 font-display text-3xl leading-none">{NAMES[r]}</h2>
+              <p className="mb-5 mt-3 text-muted-foreground">{text}</p>
+              <span className="mt-auto inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">Open this side<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  </>
+);
+
+const NEW: Record<Role, string> = {
+  owner: "Add your homes, then send each tenant their own invitation. We charge commission on the rent you collect. The rate is on the Rent page.",
+  tenant: "",
+  client: "Already buying or building with us? Use the email address you gave us, and your account appears once you confirm it.",
+};
 
 const Login = () => {
-  const { live, ready, user, staff, data, home } = usePortfolio();
+  const { live, ready, user, home } = usePortfolio();
+  const { roles } = useLinks();
   const [params] = useSearchParams();
   const from = (useLocation().state as { from?: string } | null)?.from;
-  const navigate = useNavigate();
-  const [chosen, setMode] = useState<Mode>("in");
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState("");
+  const wanted = params.get("side");
+  const [side, setSide] = useState<Role>(isRole(wanted) ? wanted : sideOf(from ?? "") ?? "owner");
+  const [chosen, setMode] = useState<AuthMode>("in");
   const resetting = params.has("reset") && !!user;
   const mode = resetting ? "new" : chosen;
 
-  if (!live) return <Navigate to="/overview" replace />;
+  if (!live) return <Doors />;
   if (user && ready && !resetting) {
-    const role = roleOf({ staff, data, home });
-    // Back to the page they asked for, unless it's a manager's page and they don't manage anything
-    const open = from && (role === "manager" || /^\/(account|tenant)\b/.test(from)) ? from : START[role];
+    // They made this account from an invitation, and have only now confirmed their email
+    const invite: unknown = user.user_metadata.invite;
+    if (typeof invite === "string" && !home.leases.length) return <Navigate to={`/join#${invite}`} replace />;
+    // Back to the page they asked for, if it is on a side of theirs
+    const asked = sideOf(from ?? "");
+    const open = asked && (asked === "client" || roles.includes(asked)) ? from! : START[roles.includes(side) ? side : roles[0]];
     return <Navigate to={open} replace />;
   }
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const email = String(f.get("email") ?? "").trim();
-    const password = String(f.get("password") ?? "");
-    const auth = supabase!.auth;
-    setBusy(true);
-    const { error } = mode === "in" ? await auth.signInWithPassword({ email, password })
-      : mode === "up" ? await auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/login` } })
-      : mode === "forgot" ? await auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/login?reset=1` })
-      : await auth.updateUser({ password });
-    setBusy(false);
-    if (error) return void toast.error(problem(error.code));
-    // The same words whether or not the address has an account, so this can't be used to look people up
-    if (mode === "up") setSent(`Check ${email} for a link to confirm your account.`);
-    if (mode === "forgot") setSent(`If ${email} has an account, a reset link is on its way.`);
-    if (mode === "new") { toast("Password saved."); navigate("/login", { replace: true }); }
-  };
-
   return (
     <div className="wrap grid gap-10 py-6 lg:grid-cols-2 lg:gap-16">
-      <img src={tower} alt="" className="hidden h-[36rem] w-full rounded-3xl object-cover lg:block" />
-      <div className="max-w-md self-center py-6">
+      <img src={tower} alt="" className="hidden h-[40rem] w-full rounded-3xl object-cover lg:block" />
+      <div className="w-full max-w-md self-center py-6">
         <h1 className="font-display text-5xl leading-none">{TITLES[mode]}</h1>
-        {sent ? (
-          <div className="mt-6 space-y-6"><p className="text-lg" role="status">{sent}</p><Button variant="outline" className="h-11" onClick={() => { setSent(""); setMode("in"); }}>Back to sign in</Button></div>
+        {(mode === "in" || mode === "up") && <div className="mt-8"><Choice legend="I am here as" name="side" value={side} onChange={(v: Role) => setSide(v)} options={ROLES.map((r) => ({ value: r, label: NAMES[r] }))} /></div>}
+        {mode === "up" && side === "tenant" ? (
+          <div className="mt-6 space-y-6">
+            <p className="text-lg">Tenants join with an invitation. Ask your property owner to send you your link, then open it. You can make your account there, and it goes straight to your home.</p>
+            <Button variant="outline" className="h-11" onClick={() => setMode("in")}>I already have an account</Button>
+          </div>
         ) : (
           <>
-            {mode === "up" && <p className="mt-4 text-muted-foreground">Already renting, buying or building with us? Use the email address you gave us, and your home or account appears once you confirm it. If you manage rented homes here, we charge commission on the rent you collect. The rate is on the Payments page.</p>}
-            <form onSubmit={submit} className="mt-8 space-y-5">
-              {mode !== "new" && <Field id="email" name="email" label="Email" type="email" autoComplete="email" required maxLength={120} />}
-              {mode !== "forgot" && <Field key={mode} id="password" name="password" label={mode === "in" ? "Password" : "Password, at least 10 characters"} type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} minLength={mode === "in" ? undefined : 10} maxLength={72} required />}
-              <Button className="h-12 w-full text-base" disabled={busy}>{busy ? "One moment…" : BUTTONS[mode]}</Button>
-            </form>
-            {mode !== "new" && (
-              <div className="mt-4 flex flex-wrap gap-x-6">
-                {(["in", "up", "forgot"] as const).filter((m) => m !== mode).map((m) => <button key={m} type="button" className="min-h-11 underline underline-offset-4" onClick={() => setMode(m)}>{m === "forgot" ? "Forgot password?" : TITLES[m]}</button>)}
-              </div>
-            )}
+            {mode === "up" && <p className="mt-6 text-muted-foreground">{NEW[side]}</p>}
+            <AuthForm mode={mode} onMode={setMode} side={side} />
           </>
         )}
       </div>

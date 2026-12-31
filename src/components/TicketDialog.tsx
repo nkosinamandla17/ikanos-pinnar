@@ -81,14 +81,14 @@ const TicketDialog = ({ leaseId, source, text = "", onClose }: TicketDialogProps
     });
     setBusy(false);
     if (!saved) return;
-    toast(source === "tenant" ? "Repair reported. Your property manager can see it now." : "Repair added.");
+    toast(source === "tenant" ? "Repair reported. The property owner can see it now." : "Repair added.");
     onClose();
   };
 
   return (
     <Modal title={source === "tenant" ? "Report a repair" : "Add a repair"} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        {!leaseId && <SelectField id="ticket-unit" label="Which home?" value={unit} onChange={setUnit}>{data.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</SelectField>}
+        {!leaseId && <SelectField id="ticket-unit" label="Which home?" value={unit} onChange={setUnit}>{data.units.map((u) => <option key={u.id} value={u.id}>{u.name}, {u.code}</option>)}</SelectField>}
         <div className="space-y-1.5">
           <Label htmlFor="ticket-title">What's wrong?</Label>
           <Textarea id="ticket-title" className="text-base" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />

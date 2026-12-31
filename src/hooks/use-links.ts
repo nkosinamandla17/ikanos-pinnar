@@ -2,42 +2,57 @@ import { Box, CircleUser, DraftingCompass, FileCheck2, FileText, HardHat, House,
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { START, roleOf } from "@/lib/role";
+import { ROLES, START, rolesOf, sideOf, type Role } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 
 type PageLink = [to: string, label: string];
 const PUBLIC: PageLink[] = [["/buy", "Buy"], ["/#homes", "Rent"], ["/papers", "Papers"], ["/lawyers", "Lawyers"], ["/planner", "House planner"], ["/floor-plan", "Floor plan to 3D"], ["/directory", "Builders and agents"], ["/news", "News"]];
-const MANAGER: PageLink[] = [["/overview", "Dashboard"], ["/units", "Homes"], ["/applications", "Applicants"], ["/maintenance", "Repairs"], ["/payments", "Rent"], ["/messages", "Messages"]];
+const OWNER: PageLink[] = [["/overview", "Dashboard"], ["/units", "Homes"], ["/applications", "Applicants"], ["/maintenance", "Repairs"], ["/payments", "Rent"], ["/messages", "Messages"]];
 const STAFF: PageLink[] = [["/sales", "For sale"], ["/funds", "Clients' money"], ["/commission", "Commission"]];
+const TENANT: PageLink[] = [["/tenant", "My home"], ["/tenant/rent", "Rent"], ["/tenant/repairs", "Repairs"], ["/tenant/messages", "Messages"]];
+const CLIENT: PageLink[] = [["/account", "My account"]];
+/** Five tabs at most on a phone, so each stays wide enough for a thumb. The rest go under More. */
+const TABS: Record<Role, PageLink[]> = { owner: [OWNER[0], OWNER[1], OWNER[3], OWNER[4]], tenant: TENANT, client: [...CLIENT, PUBLIC[0], PUBLIC[2], PUBLIC[3]] };
+
 export const ICONS: Record<string, LucideIcon> = {
   "/#homes": House, "/planner": DraftingCompass, "/floor-plan": Box, "/directory": HardHat, "/login": CircleUser, "/overview": LayoutDashboard, "/units": KeyRound,
-  "/applications": FileCheck2, "/maintenance": Wrench, "/payments": Wallet, "/messages": MessageSquare, "/tenant": CircleUser, "/buy": MapPinHouse, "/papers": FileText, "/news": Newspaper, "/lawyers": Scale, "/sales": Tag, "/funds": Landmark, "/commission": Percent, "/account": PiggyBank,
+  "/applications": FileCheck2, "/maintenance": Wrench, "/payments": Wallet, "/messages": MessageSquare, "/buy": MapPinHouse, "/papers": FileText, "/news": Newspaper, "/lawyers": Scale, "/sales": Tag, "/funds": Landmark, "/commission": Percent, "/account": PiggyBank,
+  "/tenant": House, "/tenant/rent": Wallet, "/tenant/repairs": Wrench, "/tenant/messages": MessageSquare,
 };
 
-/** The pages this person can open, for every menu */
+/** The sides this person belongs to and the pages they can open, for every menu */
 export const useLinks = () => {
   const { live, user, staff, data, home } = usePortfolio();
   const { pathname, hash } = useLocation();
-  // Signed-in tenants and clients with nothing to manage don't need the manager's pages
-  const role = live ? roleOf({ staff, data, home }) : "manager";
-  const own: PageLink[] = [...(!live || home.leases.length ? [["/tenant", live ? "My home" : "Tenant view"] as PageLink] : []), ["/account", live ? "My account" : "Client view"]];
+  // The demo has no accounts, so every side can be tried
+  const roles = live ? rolesOf({ staff, data, home, chosen: user?.user_metadata.side }) : ROLES;
+  const here = sideOf(pathname);
+  // Owners and tenants can ask for a client account too, and keep their own menu there
+  const side = here && (!live || (here !== "client" && roles.includes(here))) ? here : roles[0];
+  const alsoClient = live && side !== "client" && (side === "owner" || roles.includes("client") || here === "client");
+  const groups: [title: string, links: PageLink[]][] = [
+    ...(side === "owner" ? [["Homes", OWNER], ...(staff ? [["Company", STAFF]] : [])] : side === "tenant" ? [["Your home", TENANT]] : [["You", CLIENT]]) as [string, PageLink[]][],
+    ...(alsoClient ? [["You", CLIENT]] as [string, PageLink[]][] : []),
+  ];
   return {
-    role,
+    side,
+    roles,
+    /** The other sides they can go to */
+    others: roles.filter((r) => r !== side),
     pages: PUBLIC,
-    manager: role === "manager" ? MANAGER : [],
-    company: staff ? STAFF : [],
-    own,
-    account: (!live ? ["/overview", "Demo"] : user ? [START[role], "Account"] : ["/login", "Sign in"]) as PageLink,
-    isHere: (to: string) => (to === "/#homes" ? (pathname === "/" && hash === "#homes") || pathname.startsWith("/tour/") : pathname === to || pathname.startsWith(`${to}/`)),
+    groups,
+    tabs: TABS[side],
+    account: (!live ? ["/login", "Demo"] : user ? [START[roles[0]], "Account"] : ["/login", "Sign in"]) as PageLink,
+    isHere: (to: string) => (to === "/#homes" ? (pathname === "/" && hash === "#homes") || pathname.startsWith("/tour/") : pathname === to || (to !== "/tenant" && pathname.startsWith(`${to}/`))),
   };
 };
 
 export const useSignOut = () => {
   const navigate = useNavigate();
-  return async () => {
+  return async (to = "/") => {
     // This device only; other devices stay signed in
     const { error } = await supabase!.auth.signOut({ scope: "local" });
     if (error) return void toast.error("Couldn't sign out. Check your connection and try again.");
-    navigate("/");
+    navigate(to);
   };
 };

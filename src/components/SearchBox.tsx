@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { FileText, House, Landmark, Search, Tag, User, UserRoundPlus, Wrench, type LucideIcon } from "lucide-react";
+import { FileText, House, Landmark, MessageSquare, Search, Tag, User, UserRoundPlus, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { search, type Found, type FoundKind } from "@/lib/search";
 
-const ICON: Record<FoundKind, LucideIcon> = { page: FileText, home: House, tenant: User, repair: Wrench, applicant: UserRoundPlus, sale: Tag, client: Landmark };
+const ICON: Record<FoundKind, LucideIcon> = { page: FileText, home: House, tenant: User, rent: Wallet, message: MessageSquare, repair: Wrench, applicant: UserRoundPlus, sale: Tag, client: Landmark };
 
 /** Finds a home, a person, a repair or a page by name. Tenants and clients only have pages to find. `inDialog` shows the results in place instead of floating over the page. */
 const SearchBox = ({ pages, pagesOnly = false, inDialog = false, onDone, className = "" }: { pages: [to: string, label: string][]; pagesOnly?: boolean; inDialog?: boolean; onDone?: () => void; className?: string }) => {
@@ -36,8 +36,8 @@ const SearchBox = ({ pages, pagesOnly = false, inDialog = false, onDone, classNa
     <div className={`relative ${className}`} role="search">
       <Search className="pointer-events-none absolute left-4 top-3.5 h-5 w-5" strokeWidth={1.75} aria-hidden />
       <input
-        ref={input} type="text" role="combobox" aria-label={pagesOnly ? "Search pages" : "Search homes, people, repairs"} aria-expanded={showing} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={found.length ? `${id}-${at}` : undefined}
-        autoComplete="off" autoFocus={inDialog} enterKeyHint="go" placeholder={pagesOnly ? "Search pages" : "Search homes, people, repairs"} value={typed}
+        ref={input} type="text" role="combobox" aria-label={pagesOnly ? "Search pages" : "Search a code, home or person"} aria-expanded={showing} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={found.length ? `${id}-${at}` : undefined}
+        autoComplete="off" autoFocus={inDialog} enterKeyHint="go" placeholder={pagesOnly ? "Search pages" : "Search a code, home or person"} value={typed}
         onChange={(e) => { setTyped(e.target.value); setAt(0); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={press}
         className="h-12 w-full rounded-full bg-background pl-12 pr-5 text-base placeholder:text-muted-foreground"
       />
@@ -54,7 +54,7 @@ const SearchBox = ({ pages, pagesOnly = false, inDialog = false, onDone, classNa
             );
           })}
         </ul>
-        <p role="status" className={found.length ? "sr-only" : "px-3 py-2.5"}>{!showing ? "" : found.length ? `${found.length} found` : `Nothing matches “${typed.trim()}”. ${pagesOnly ? "Try one word, such as papers." : "Try a person's name or a home."}`}</p>
+        <p role="status" className={found.length ? "sr-only" : "px-3 py-2.5"}>{!showing ? "" : found.length ? `${found.length} found` : `Nothing matches “${typed.trim()}”. ${pagesOnly ? "Try one word, such as papers." : "Try a person's name, a home or its code."}`}</p>
       </div>
     </div>
   );

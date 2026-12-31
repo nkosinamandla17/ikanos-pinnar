@@ -1,73 +1,96 @@
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { Crop, Download, FileUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crop, Download, FileUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Choice from "@/components/Choice";
-import PartPicker from "@/components/PartPicker";
+import DesignPicker from "@/components/DesignPicker";
 import PlanEditor from "@/components/PlanEditor";
 import PlanHouse, { type View } from "@/components/PlanHouse";
+import PlanSheet from "@/components/PlanSheet";
 import RangeField from "@/components/RangeField";
 import RoofPicker from "@/components/RoofPicker";
-import { Section, SelectField } from "@/components/kit";
+import { Modal, Section, SelectField } from "@/components/kit";
 import { useStored } from "@/hooks/use-stored";
-import { ROOMS, guessKinds, inFeet, isFloorPlan, roomsOf, shapeOf, spanOf, type FloorPlan as Plan, type Kind, type PlanWall, type RoomKind } from "@/lib/floor-plan";
-import type { OpenPlan, Part } from "@/lib/open-plan";
+import { DESIGNS, choicesOf, type Design } from "@/lib/design";
+import { FLOORS, ROOMS, copyAbove, fromOldPlan, guessKinds, inFeet, isHousePlan, middleOf, moved, resized, roomsOf, shapeOf, spanOf, standOn, type FloorPlan as Floor, type HousePlan, type Kind, type RoomKind } from "@/lib/floor-plan";
+import type { Found, OpenPlan } from "@/lib/open-plan";
 import { RATES, WALLS, money, type Quality, type Wall } from "@/lib/plan";
 import { isRoofChoice, type RoofChoice } from "@/lib/roof";
-import { showArea, showLength, toMetres, toSquareMetres } from "@/lib/units";
+import { showArea, showLength, toFeet, toMetres, toSquareMetres } from "@/lib/units";
 
-interface Style extends RoofChoice { wall: Wall; quality: Quality }
-const isStyle = (v: unknown): v is Style => { const s = v as Style; return isRoofChoice(s) && s.wall in WALLS && s.quality in RATES; };
-const isSaved = (v: unknown): v is Plan | null => v === null || isFloorPlan(v);
-const VIEWS: Record<"outside" | "inside", View> = { outside: { angle: 325, tilt: 20, zoom: 1 }, inside: { angle: 340, tilt: 52, zoom: 1 } };
+interface Style extends RoofChoice { wall: Wall; quality: Quality; design: Design }
+const isStyle = (v: unknown): v is Style => { const s = v as Style; return isRoofChoice(s) && s.wall in WALLS && s.quality in RATES && s.design in DESIGNS; };
+const isSaved = (v: unknown): v is HousePlan | null => v === null || isHousePlan(v);
+const VIEWS: Record<"outside" | "inside", View> = { outside: { angle: 335, tilt: 16, zoom: 1 }, inside: { angle: 340, tilt: 52, zoom: 1 } };
+/** Where plans were kept before a house could have different floors */
+const OLD = "ikainos-floor-plan-1";
 
 const TIPS = [
-  ["One floor at a time", "A plan seen from above, with the walls drawn clearly. Leave out side views."],
+  ["One floor or several", "Put every floor on one sheet, or add them one at a time. A photo of the house on the same page is fine: we leave it out."],
   ["Straight and sharp", "A PDF from your architect is best. If you take a photo, stand right above the page in good light."],
   ["Any size", "We guess the size from the doors. Then you type the real width, and everything follows."],
 ];
 
+const NONE: Floor[] = [];
+
 const FloorPlan = () => {
-  const [plan, setPlan] = useStored<Plan | null>("ikainos-floor-plan-1", null, isSaved);
-  const [style, setStyle] = useStored<Style>("ikainos-floor-style-1", { roof: "hip", wall: "render", quality: "premium" }, isStyle);
+  const [plan, setPlan] = useStored<HousePlan | null>("ikainos-floor-plan-2", null, isSaved);
+  const [style, setStyle] = useStored<Style>("ikainos-floor-style-2", { ...choicesOf("frames"), quality: "premium" }, isStyle);
   const [busy, setBusy] = useState("");
-  const [source, setSource] = useState<OpenPlan | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [past, setPast] = useState<Plan[]>([]);
+  const [source, setSource] = useState<{ open: OpenPlan; found: Found[] } | null>(null);
+  /** The sheet is open to choose every floor, or one more */
+  const [choosing, setChoosing] = useState<{ open: OpenPlan; found: Found[]; adding?: boolean; same?: boolean } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [past, setPast] = useState<HousePlan[]>([]);
+  const [picked, setFloor] = useState(0);
   const [inside, setInside] = useState(false);
   const [evening, setEvening] = useState(false);
   const [view, setView] = useState<View>(VIEWS.outside);
   const [over, setOver] = useState(false);
   const [width, setWidth] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const more = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const result = useRef<HTMLDivElement>(null);
   const turn = useRef(0);
 
-  const start = (next: Plan, open: OpenPlan | null) => {
-    setPlan(next); setPast([]); setSource(open); setWidth(null); setInside(false); setView(VIEWS.outside);
+  useEffect(() => {
+    try {
+      const old = localStorage.getItem(OLD);
+      if (!old) return;
+      localStorage.removeItem(OLD);
+      const kept = fromOldPlan(JSON.parse(old));
+      if (kept) setPlan((now) => now ?? kept);
+    } catch {
+      // Nothing to bring over
+    }
+  }, [setPlan]);
+
+  const floors = plan?.floors ?? NONE;
+  const floor = Math.min(picked, Math.max(0, floors.length - 1));
+
+  const start = (next: HousePlan, from: { open: OpenPlan; found: Found[] }) => {
+    setPast(plan && source ? [...past, plan] : []);
+    setPlan(next); setSource(from); setWidth(null); setInside(false); setFloor(0); setView(VIEWS.outside);
     requestAnimationFrame(() => result.current?.focus({ preventScroll: true }));
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
-  const build = async (get: () => Promise<{ open: OpenPlan; part?: Part }>, chosen = false) => {
+  /** Opens a file and finds the floors on it. What happens next is up to `then`. */
+  const open = async (get: () => Promise<Blob>, then: (open: OpenPlan, found: Found[]) => Promise<void> | void) => {
     const mine = ++turn.current;
     setBusy("Opening your plan…");
     try {
-      const { read } = await import("@/lib/open-plan");
-      const { open, part } = await get();
+      const { openPlan, readSheet } = await import("@/lib/open-plan");
+      const blob = await get();
+      const opened = await openPlan(blob instanceof File ? blob : new File([blob], "plan.png", { type: blob.type }));
       if (mine !== turn.current) return;
-      if (open.pages > 1 && !chosen) { setSource(open); setPicking(true); return; } // the first page is often a cover
-      setBusy("Finding the walls, doors and windows…");
-      const next = await read(open, part);
-      if (mine !== turn.current) return;
-      if (!next.walls.length) {
-        setSource(open); setPicking(true);
-        toast.error("We couldn't find the walls. Drag a box around just the floor plan and we'll look again.");
-      } else {
-        start(next, open);
-        window.scrollTo({ top: 0, behavior: "instant" });
-      }
+      // The first page of a PDF is often a cover, so then people choose the page first
+      if (opened.pages > 1) return void (await then(opened, []));
+      setBusy("Finding the floors, walls, doors and windows…");
+      const found = await readSheet(opened);
+      if (mine === turn.current) await then(opened, found);
     } catch (error) {
       const { PlanProblem } = await import("@/lib/open-plan").catch(() => ({ PlanProblem: null }));
       if (mine === turn.current) toast.error(PlanProblem && error instanceof PlanProblem ? error.message : "Something went wrong while reading the plan. Check your connection and try again.");
@@ -75,36 +98,71 @@ const FloorPlan = () => {
       if (mine === turn.current) setBusy("");
     }
   };
-  const take = (picked?: File | null) => { if (picked) void build(async () => ({ open: await (await import("@/lib/open-plan")).openPlan(picked) })); };
-  const sample = () => void build(async () => {
-    const answer = await fetch(`${import.meta.env.BASE_URL}sample-plan.png`);
+  const build = async (from: OpenPlan, found: Found[]) => { const { stack } = await import("@/lib/open-plan"); start(stack(found), { open: from, found }); };
+  const take = (chosen?: File | null) => {
+    if (chosen) void open(async () => chosen, (opened, found) => { if (found.length === 1) return build(opened, found); setChoosing({ open: opened, found }); });
+  };
+  const sample = (name: string) => void open(async () => {
+    const answer = await fetch(`${import.meta.env.BASE_URL}${name}`);
     if (!answer.ok) throw new Error("no sample");
-    return { open: await (await import("@/lib/open-plan")).openPlan(new File([await answer.blob()], "sample-plan.png", { type: "image/png" })) };
-  });
+    return answer.blob();
+  }, build);
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); };
 
-  const change = (part: Partial<Plan>) => { if (!plan) return; setPast((list) => [...list.slice(-39), plan]); setPlan({ ...plan, ...part }); };
+  const change = (next: HousePlan) => { if (!plan) return; setPast((list) => [...list.slice(-39), plan]); setPlan(next); };
+  const changeFloor = (part: Partial<Floor>) => { if (plan) change({ ...plan, floors: plan.floors.map((f, i) => (i === floor ? { ...f, ...part } : f)) }); };
   const undo = () => { const last = past.at(-1); if (!last) return; setPast(past.slice(0, -1)); setPlan(last); setWidth(null); };
 
-  /** The house in feet, its rooms, and the size of it all */
-  const built = useMemo(() => {
-    if (!plan?.walls.length) return null;
-    const { walls, x, y } = inFeet(plan);
-    const shape = shapeOf(walls);
-    const found = roomsOf(shape);
-    const { rooms, ids } = found;
-    const guesses = guessKinds(shape, found, walls);
-    const spots = plan.names.map((n) => ({ ...n, room: ids[Math.floor(((n.y - y) * plan.feet - shape.y0) / shape.cell) * shape.w + Math.floor(((n.x - x) * plan.feet - shape.x0) / shape.cell)] }));
-    const named = rooms.map((r, i) => ({ ...r, kind: spots.find((s) => s.room === r.id)?.kind ?? guesses[i] }));
-    return { walls, rooms: named, area: shape.inside, toPicture: (rx: number, ry: number) => ({ x: x + rx / plan.feet, y: y + ry / plan.feet }) };
-  }, [plan]);
-  const model = useMemo(() => built && plan && { walls: built.walls, rooms: built.rooms.map(({ x, y, kind }) => ({ x, y, kind })), floors: plan.floors, roof: style.roof, cover: style.cover, roofColour: style.roofColour, wall: style.wall }, [built, plan, style.roof, style.cover, style.roofColour, style.wall]);
-  const look = useMemo(() => ({ inside, evening }), [inside, evening]);
-
-  const nameRoom = (id: number, kind: RoomKind) => {
-    if (!built) return;
-    change({ names: built.rooms.map((r) => ({ ...built.toPicture(r.x, r.y), kind: r.id === id ? kind : r.kind })) });
+  const addFloor = (next: Floor) => {
+    if (!plan) return;
+    change({ ...plan, floors: [...plan.floors, next] });
+    setFloor(plan.floors.length); setAdding(false);
+    toast(`${FLOORS[plan.floors.length]} added.`);
   };
+  /** Puts a plan from a drawing on top of the house. From the same sheet it has the same scale. */
+  const addFound = async ({ plan: next, scale, words }: Found, same: boolean) => {
+    const below = plan?.floors.at(-1);
+    if (!below) return;
+    const { named } = await import("@/lib/open-plan");
+    const known = same && plan?.sheet ? plan.sheet / scale : 0;
+    addFloor(named(standOn(below, known ? { ...next, feet: known } : next, !known), words, true));
+  };
+  const takeMore = (chosen?: File | null) => {
+    if (chosen) void open(async () => chosen, (opened, found) => { setAdding(false); if (found.length === 1) return addFound(found[0], false); setChoosing({ open: opened, found, adding: true }); });
+  };
+  const removeFloor = (at: number) => {
+    if (!plan) return;
+    const before = plan;
+    change({ ...plan, floors: plan.floors.filter((_, i) => i !== at) });
+    toast(`${FLOORS[at]} removed.`, { action: { label: "Undo", onClick: () => setPlan(before) } });
+  };
+  const lower = (at: number) => { if (plan) change({ ...plan, floors: plan.floors.map((f, i, all) => (i === at ? all[at - 1] : i === at - 1 ? all[at] : f)) }); };
+
+  /** Every floor in feet around the middle of the house, with its rooms and size */
+  const built = useMemo(() => {
+    const laid = floors.map((f) => inFeet(f));
+    const [cx, cy] = middleOf(laid.flat());
+    return laid.map((list, f) => {
+      const walls = moved(list, [-cx, -cy]);
+      const { feet, at, names } = floors[f];
+      const shape = shapeOf(walls);
+      const found = roomsOf(shape);
+      const guesses = guessKinds(shape, found, walls, f > 0);
+      const spots = names.map((n) => ({ ...n, room: found.ids[Math.floor((n.y * feet + at[1] - cy - shape.y0) / shape.cell) * shape.w + Math.floor((n.x * feet + at[0] - cx - shape.x0) / shape.cell)] }));
+      const rooms = found.rooms.map((r, i) => ({ ...r, kind: spots.find((s) => s.room === r.id)?.kind ?? guesses[i] }));
+      return { walls, rooms, area: shape.inside, toPicture: (x: number, y: number) => ({ x: (x + cx - at[0]) / feet, y: (y + cy - at[1]) / feet }) };
+    });
+  }, [floors]);
+  const { design, roof, cover, roofColour, wall, quality } = style;
+  const model = useMemo(() => ({ floors: built.map(({ walls, rooms }) => ({ walls, rooms: rooms.map(({ x, y, kind }) => ({ x, y, kind })) })), design, roof, cover, roofColour, wall }), [built, design, roof, cover, roofColour, wall]);
+  const look = useMemo(() => ({ inside, evening, floor }), [inside, evening, floor]);
+  /** The floor below, as lines on the drawing of this one */
+  const below = useMemo(() => {
+    if (!floor || !floors[floor]) return undefined;
+    const { feet, at } = floors[floor];
+    return inFeet(floors[floor - 1]).map((w) => ({ ...w, a: [(w.a[0] - at[0]) / feet, (w.a[1] - at[1]) / feet] as [number, number], b: [(w.b[0] - at[0]) / feet, (w.b[1] - at[1]) / feet] as [number, number] }));
+  }, [floors, floor]);
+
   const savePicture = () => {
     const from = canvas.current;
     if (!from) return;
@@ -115,40 +173,51 @@ const FloorPlan = () => {
     link.click();
   };
   const clear = () => {
-    const [old, open] = [plan, source];
-    setPlan(null); setSource(null); setPast([]);
-    toast("Plan removed from this browser.", { action: { label: "Undo", onClick: () => { setPlan(old); setSource(open); } } });
+    const [old, was] = [plan, source];
+    setPlan(null); setSource(null); setPast([]); setFloor(0);
+    toast("Plan removed from this browser.", { action: { label: "Undo", onClick: () => { setPlan(old); setSource(was); } } });
   };
 
   const upload = (
     <>
-      <input ref={file} type="file" accept="image/*,application/pdf,.pdf" className="hidden" aria-label="Floor plan file" onChange={(e) => { const picked = e.target.files?.[0]; e.target.value = ""; take(picked); }} />
-      {picking && source && <PartPicker open={source} onClose={() => setPicking(false)} onPick={(open, part) => { setPicking(false); void build(async () => ({ open, part }), true); }} />}
+      <input ref={file} type="file" accept="image/*,application/pdf,.pdf" className="hidden" aria-label="Floor plan file" onChange={(e) => { const chosen = e.target.files?.[0]; e.target.value = ""; take(chosen); }} />
+      <input ref={more} type="file" accept="image/*,application/pdf,.pdf" className="hidden" aria-label="Floor plan of the next floor" onChange={(e) => { const chosen = e.target.files?.[0]; e.target.value = ""; takeMore(chosen); }} />
+      {choosing && (
+        <PlanSheet
+          open={choosing.open} found={choosing.found} only={choosing.adding ? FLOORS[floors.length] : undefined} onClose={() => setChoosing(null)}
+          onBuild={(opened, found) => { setChoosing(null); if (choosing.adding) void addFound(found[0], choosing.same === true); else void build(opened, found); }}
+        />
+      )}
     </>
   );
 
-  if (!plan || !built || !model) {
+  const now = built[floor];
+  if (!plan || !now) {
     return (
       <div className="wrap pb-14">
         {upload}
         <div className="grid gap-8 rounded-[2rem] bg-[#c9cfd1] p-5 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
           <div className="flex flex-col justify-center">
             <h1 className="max-w-[14ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[0.98]">Turn your floor plan into a 3D house</h1>
-            <p className="mt-4 max-w-[46ch] text-lg">Upload a picture or a PDF. We find the walls, doors and windows and build the house from them. Turn it around, take the roof off to look inside, and see roughly what it costs to build.</p>
+            <p className="mt-4 max-w-[46ch] text-lg">Upload a picture or a PDF, with one floor or up to three. We find the walls, doors and windows and build the house from them. Choose a modern design, turn it around, take the roof off to look inside, and see roughly what it costs to build.</p>
             <div
               onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
               className={`mt-6 rounded-3xl border-2 border-dashed p-5 sm:p-7 ${over ? "border-foreground bg-card" : "border-foreground/40 bg-card/60"}`}
             >
               {busy ? <p role="status" className="py-3 text-lg font-semibold">{busy}</p> : (
-                <div className="flex flex-wrap items-center gap-3">
+                <>
                   <Button size="lg" className="px-5" onClick={() => file.current?.click()}><FileUp /> Choose your floor plan</Button>
-                  <Button size="lg" variant="outline" className="px-5" onClick={sample}>Try a sample plan</Button>
-                </div>
+                  <p className="mt-4 font-semibold">No plan with you? Try one of ours.</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button variant="outline" className="h-11" onClick={() => sample("sample-two-floors.png")}>House with two floors</Button>
+                    <Button variant="outline" className="h-11" onClick={() => sample("sample-plan.png")}>House with one floor</Button>
+                  </div>
+                </>
               )}
-              <p className="mt-3 text-sm"><span className="max-lg:hidden">You can also drop the file here. </span>JPG, PNG or PDF. Your plan stays on this device: nothing is sent to us.</p>
+              <p className="mt-4 text-sm"><span className="max-lg:hidden">You can also drop a file here. </span>JPG, PNG or PDF. Your plan stays on this device: nothing is sent to us.</p>
             </div>
           </div>
-          <img src={`${import.meta.env.BASE_URL}floor-plan.webp`} width={1100} height={860} alt="A floor plan drawn on paper, and the 3D house made from it" className="w-full self-center rounded-3xl" />
+          <img src={`${import.meta.env.BASE_URL}floor-plan.webp`} width={1100} height={860} alt="The two floor plans of a house on one sheet of paper, and the modern 3D house made from them" className="w-full self-center rounded-3xl" />
         </div>
         <ul className="mt-10 grid gap-8 md:grid-cols-3">
           {TIPS.map(([title, text]) => <li key={title}><h2 className="font-display text-2xl leading-tight">{title}</h2><p className="mt-2 max-w-[42ch] text-muted-foreground">{text}</p></li>)}
@@ -157,39 +226,66 @@ const FloorPlan = () => {
     );
   }
 
-  const [across, down] = spanOf(plan.walls).map((n) => n * plan.feet);
-  const total = built.area * plan.floors;
-  const cost = toSquareMetres(total) * RATES[style.quality];
-  const count = (kind: Kind) => plan.walls.flatMap((w) => w.openings).filter((o) => o.kind === kind).length;
+  const several = floors.length > 1;
+  const [across, down] = spanOf(floors[0].walls).map((n) => n * floors[0].feet);
+  const total = built.reduce((sum, f) => sum + f.area, 0);
+  const cost = toSquareMetres(total) * RATES[quality];
+  const count = (kind: Kind) => floors[floor].walls.flatMap((w) => w.openings).filter((o) => o.kind === kind).length;
   const typed = width ?? toMetres(across).toFixed(1);
   const setSize = (text: string) => {
     setWidth(text);
     const metres = Number(text);
-    if (metres >= 3 && metres <= 60) change({ feet: metres / 0.3048 / spanOf(plan.walls)[0], sized: true });
+    if (metres >= 3 && metres <= 60 && across > 0) change({ ...resized(plan, toFeet(metres) / across), sized: true });
   };
-  const setWalls = (walls: PlanWall[]) => change({ walls });
+  const nameRoom = (id: number, kind: RoomKind) => changeFloor({ names: now.rooms.map((r) => ({ ...now.toPicture(r.x, r.y), kind: r.id === id ? kind : r.kind })) });
   const show = (to: "outside" | "inside") => { setInside(to === "inside"); setView(VIEWS[to]); };
+  /** Moves an upper floor over the one below, by half a foot */
+  const nudge = (x: number, y: number) => changeFloor({ at: [floors[floor].at[0] + x / 2, floors[floor].at[1] + y / 2] });
+  const pickFloor = (name: string, legend: string) => several && <Choice legend={legend} name={name} value={String(floor)} onChange={(f) => setFloor(Number(f))} options={floors.map((_, i) => ({ value: String(i), label: FLOORS[i] }))} />;
 
   return (
     <>
       {upload}
+      {adding && (
+        <Modal title={`Add the ${FLOORS[floors.length].toLowerCase()}`} note={`It goes on top of the ${FLOORS[floors.length - 1].toLowerCase()}. You can change its walls and rooms afterwards.`} onClose={() => setAdding(false)}>
+          {busy ? <p role="status" className="py-4 font-semibold">{busy}</p> : (
+            <div className="grid gap-3">
+              {([
+                ...(source ? [{ icon: Crop, title: "From the same drawing", text: "Choose another plan on the sheet you uploaded.", go: () => { setAdding(false); setChoosing({ ...source, adding: true, same: true }); } }] : []),
+                { icon: FileUp, title: "From another file", text: "Upload the plan of this floor as a picture or a PDF.", go: () => more.current?.click() },
+                { icon: Copy, title: "Same layout as the floor below", text: "Outside doors become windows.", go: () => addFloor(copyAbove(floors[floors.length - 1])) },
+              ]).map(({ icon: Icon, title, text, go }) => (
+                <button key={title} type="button" onClick={go} className="flex items-center gap-4 rounded-2xl border border-input bg-card p-4 text-left hover:bg-muted">
+                  <Icon aria-hidden className="h-6 w-6 shrink-0" />
+                  <span><span className="block font-semibold">{title}</span><span className="block text-sm text-muted-foreground">{text}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Modal>
+      )}
       <div className="wrap pb-10">
         <div ref={result} tabIndex={-1} className="grid gap-5 rounded-[2rem] bg-[#c9cfd1] p-5 outline-none sm:p-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
           <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h1 className="font-display text-[clamp(2.2rem,4vw,3.25rem)] leading-none">Your house in 3D</h1>
-              <div className="flex flex-wrap gap-2">
+              <div className="dock">
                 <Button variant="outline" className="h-11" onClick={() => file.current?.click()} disabled={!!busy}><FileUp /> Another plan</Button>
                 <Button variant="outline" className="h-11" onClick={savePicture}><Download /> Save picture</Button>
               </div>
             </div>
-            {busy && <p role="status" className="mt-3 rounded-xl bg-card px-4 py-3 font-semibold">{busy}</p>}
+            {busy && !adding && <p role="status" className="mt-3 rounded-xl bg-card px-4 py-3 font-semibold">{busy}</p>}
             <div className="-mx-2 mt-3 sm:mx-0">
-              <PlanHouse model={model} look={look} view={view} onView={setView} onCanvas={(c) => { canvas.current = c; }} label={`${inside ? "Inside" : "Outside"} of the house from your plan: ${showLength(across)} by ${showLength(down)}, with ${built.rooms.length} rooms`} />
+              <PlanHouse
+                model={model} look={look} view={view} onView={setView} onCanvas={(c) => { canvas.current = c; }}
+                label={inside ? `Inside of the ${FLOORS[floor].toLowerCase()}: ${now.rooms.length} rooms` : `Outside of the house from your plan, in the ${DESIGNS[design].label} design: ${showLength(across)} by ${showLength(down)}, ${floors.length} floor${several ? "s" : ""}`}
+              />
             </div>
+            <div className="mt-3"><DesignPicker value={design} onChange={(next) => { setStyle({ ...style, ...choicesOf(next) }); if (inside) show("outside"); }} /></div>
             <div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
               <Choice legend="Look at" name="plan-look" value={inside ? "inside" : "outside"} onChange={show} options={[{ value: "outside", label: "Outside" }, { value: "inside", label: "Inside, roof off" }]} />
               <Choice legend="Light" name="plan-light" value={evening ? "evening" : "day"} onChange={(v) => setEvening(v === "evening")} options={[{ value: "day", label: "Day" }, { value: "evening", label: "Evening" }]} />
+              {inside && several && <div className="sm:col-span-2">{pickFloor("plan-inside-floor", "Which floor to look into")}</div>}
               <RangeField id="plan-turn" label="Turn, or drag the house" value={view.angle} min={0} max={360} step={5} display={`${view.angle}°`} onChange={(angle) => setView({ ...view, angle })} />
               <RangeField id="plan-tilt" label="Look from" value={view.tilt} min={5} max={88} display={view.tilt < 12 ? "The ground" : view.tilt < 40 ? "A little above" : view.tilt < 75 ? "High up" : "Straight above"} onChange={(tilt) => setView({ ...view, tilt })} />
             </div>
@@ -197,7 +293,7 @@ const FloorPlan = () => {
 
           <div className="space-y-4 self-start rounded-3xl bg-card p-5 text-card-foreground">
             <div className={plan.sized ? "" : "-mx-2 rounded-2xl bg-[#fde9c4] p-3 text-[#6b3d00]"}>
-              <label htmlFor="plan-real" className="font-semibold">How wide is the house, left to right?</label>
+              <label htmlFor="plan-real" className="font-semibold">How wide is the {several ? "ground floor" : "house"}, left to right?</label>
               <div className="mt-1.5 flex items-center gap-2">
                 <Input id="plan-real" type="number" inputMode="decimal" min={3} max={60} step={0.1} value={typed} onChange={(e) => setSize(e.target.value)} onBlur={() => setWidth(null)} aria-describedby="plan-real-note" className="h-11 w-28 bg-white text-right text-base text-foreground" />
                 <span>metres</span>
@@ -207,31 +303,53 @@ const FloorPlan = () => {
             <div aria-live="polite">
               <p className="text-sm font-semibold">Estimated build cost</p>
               <p className="font-display text-5xl leading-none tabular-nums">{money(Math.round(cost / 100) * 100)}</p>
-              <p className="mt-1.5 text-sm text-muted-foreground">{showArea(total)} at ${RATES[style.quality]} per m², without land and council fees</p>
+              <p className="mt-1.5 text-sm text-muted-foreground">{showArea(total)}{several ? ` on ${floors.length} floors` : ""} at ${RATES[quality]} per m², without land and council fees</p>
             </div>
-            <Choice legend="Finish quality" name="plan-quality" value={style.quality} onChange={(quality) => setStyle({ ...style, quality })} options={[{ value: "basic", label: "Basic" }, { value: "premium", label: "Premium" }, { value: "luxury", label: "Luxury" }]} />
-            <RoofPicker name="plan-roof" value={style} onChange={({ roof, cover, roofColour }) => setStyle({ ...style, roof, cover, roofColour })} />
-            <Choice legend="Walls" name="plan-wall" value={style.wall} onChange={(wall) => setStyle({ ...style, wall })} options={(Object.keys(WALLS) as Wall[]).map((w) => ({ value: w, label: w[0].toUpperCase() + w.slice(1), swatch: WALLS[w].color }))} />
+            <Choice legend="Finish quality" name="plan-quality" value={quality} onChange={(next) => setStyle({ ...style, quality: next })} options={[{ value: "basic", label: "Basic" }, { value: "premium", label: "Premium" }, { value: "luxury", label: "Luxury" }]} />
             <div>
-              <Choice legend="Floors" name="plan-floors" value={String(plan.floors)} onChange={(n) => change({ floors: Number(n) })} options={["1", "2", "3"].map((n) => ({ value: n, label: n }))} />
-              {plan.floors > 1 && <p className="mt-1.5 text-sm text-muted-foreground">Every floor gets this same layout. Stairs aren't drawn.</p>}
+              <h2 className="text-sm font-semibold">Floors</h2>
+              <ul className="mt-1 divide-y divide-border">
+                {floors.map((_, i) => (
+                  <li key={i} className="flex min-h-14 items-center gap-1 py-1.5">
+                    <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{FLOORS[i]}</span><span className="text-sm text-muted-foreground">{showArea(built[i].area)}</span></span>
+                    {i > 0 && <Button variant="ghost" className="h-11 w-11 px-0" aria-label={`Move the ${FLOORS[i].toLowerCase()} down`} title="Move down" onClick={() => lower(i)}><ArrowDown /></Button>}
+                    {several && <Button variant="ghost" className="h-11 w-11 px-0" aria-label={`Remove the ${FLOORS[i].toLowerCase()}`} title="Remove" onClick={() => removeFloor(i)}><Trash2 /></Button>}
+                  </li>
+                ))}
+              </ul>
+              {floors.length < FLOORS.length && <Button variant="outline" className="mt-1 h-11 w-full" disabled={!!busy} onClick={() => setAdding(true)}><Plus /> Add a floor</Button>}
             </div>
+            <RoofPicker name="plan-roof" value={style} onChange={(next) => setStyle({ ...style, roof: next.roof, cover: next.cover, roofColour: next.roofColour })} />
+            <Choice legend="Walls" name="plan-wall" value={wall} onChange={(next) => setStyle({ ...style, wall: next })} options={(Object.keys(WALLS) as Wall[]).map((w) => ({ value: w, label: w === "render" ? "White" : w[0].toUpperCase() + w.slice(1), swatch: WALLS[w].color }))} />
           </div>
         </div>
       </div>
 
       <div className="wrap grid gap-x-12 gap-y-12 pb-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Section title="Check the walls" note={`We marked ${plan.walls.length} walls, ${count("door")} doors and ${count("window")} windows on your drawing. ${count("window") ? "Fix anything we missed or got wrong, and the house changes with it." : "To add windows, choose Window and tap the walls where they belong."}`} className="min-w-0">
-          <PlanEditor plan={plan} rooms={built.rooms.map((r) => built.toPicture(r.x, r.y))} onWalls={setWalls} onUndo={past.length ? undo : undefined} />
+        <Section title="Check the walls" note={`We marked ${floors[floor].walls.length} walls, ${count("door")} doors and ${count("window")} windows on ${several ? `the ${FLOORS[floor].toLowerCase()}` : "your drawing"}. ${count("window") ? "Fix anything we missed or got wrong, and the house changes with it." : "To add windows, choose Window and tap the walls where they belong."}`} className="min-w-0">
+          <div className="space-y-4">
+            {pickFloor("plan-wall-floor", "Which floor to check")}
+            <PlanEditor key={floor} plan={floors[floor]} below={below} rooms={now.rooms.map((r) => now.toPicture(r.x, r.y))} onWalls={(walls) => changeFloor({ walls })} onUndo={past.length ? undo : undefined} />
+            {floor > 0 && (
+              <div className="rounded-3xl bg-card p-5">
+                <h3 className="font-semibold">Does this floor sit right on the one below?</h3>
+                <p className="mt-1 text-sm text-muted-foreground">The purple dashes show the floor below. Each tap moves this floor by 15 cm.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {([["left", ArrowLeft, -1, 0], ["right", ArrowRight, 1, 0], ["back", ArrowUp, 0, -1], ["forward", ArrowDown, 0, 1]] as const).map(([way, Icon, x, y]) => <Button key={way} variant="outline" className="h-11 w-11 px-0" aria-label={`Move this floor ${way}`} title={`Move ${way}`} onClick={() => nudge(x, y)}><Icon /></Button>)}
+                  <Button variant="outline" className="h-11" onClick={() => changeFloor({ at: standOn(floors[floor - 1], floors[floor]).at })}>Line it up for me</Button>
+                </div>
+              </div>
+            )}
+          </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            {source && <Button variant="outline" className="h-11" onClick={() => setPicking(true)} disabled={!!busy}><Crop /> Build another part of the drawing</Button>}
+            {source && <Button variant="outline" className="h-11" onClick={() => setChoosing(source)} disabled={!!busy}><Crop /> Choose the floors again</Button>}
             <Button variant="outline" className="h-11" onClick={clear}><Trash2 /> Remove this plan</Button>
           </div>
         </Section>
         <div className="space-y-10">
-          <Section title="Rooms" note="The numbers are on the drawing. We guess what each room is. Change any that are wrong, and its floor and furniture change too.">
+          <Section title={several ? `Rooms on the ${FLOORS[floor].toLowerCase()}` : "Rooms"} note="The numbers are on the drawing. We guess what each room is. Change any that are wrong, and its floor and furniture change too.">
             <ul className="rounded-3xl bg-card px-5 py-1">
-              {built.rooms.map((r, i) => (
+              {now.rooms.map((r, i) => (
                 <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-end gap-3 border-b border-border py-3 last:border-b-0">
                   <SelectField id={`room-${r.id}`} label={`Room ${i + 1}`} value={r.kind} onChange={(kind) => nameRoom(r.id, kind as RoomKind)}>
                     {(Object.keys(ROOMS) as RoomKind[]).map((k) => <option key={k} value={k}>{ROOMS[k]}</option>)}
@@ -239,11 +357,11 @@ const FloorPlan = () => {
                   <span className="pb-3 text-right font-semibold tabular-nums">{showArea(r.area)}</span>
                 </li>
               ))}
-              {!built.rooms.length && <li className="py-4">No closed rooms yet. Close the gaps in the outside walls and rooms will appear here.</li>}
+              {!now.rooms.length && <li className="py-4">No closed rooms yet. Close the gaps in the outside walls and rooms will appear here.</li>}
             </ul>
           </Section>
           <Section title="Before you build">
-            <p className="max-w-[60ch] text-muted-foreground">This is a picture of your idea, not a drawing to build from. The council needs plans from an architect, technologist or draughtsperson registered with the Architects Council of Zimbabwe.</p>
+            <p className="max-w-[60ch] text-muted-foreground">This is a picture of your idea, not a drawing to build from. The council needs plans from an architect, technologist or draughtsperson registered with the Architects Council of Zimbabwe.{several && " A house with more than one floor also needs an engineer to design its slabs, beams and stairs."}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild size="lg" className="px-5"><Link to="/directory">Find a builder</Link></Button>
               <Button asChild size="lg" variant="outline" className="px-5"><Link to="/papers">Papers you need</Link></Button>

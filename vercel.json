@@ -10,6 +10,10 @@
       "destination": "/app.html"
     },
     {
+      "source": "/tenant/:part(rent|repairs|messages)",
+      "destination": "/app.html"
+    },
+    {
       "source": "/:list(buy|news|tour)/:id",
       "destination": "/app.html"
     }

@@ -21,7 +21,7 @@ export const guessRooms = ({ beds, baths }: Pick<Unit, "beds" | "baths">) => [
   ...Array.from({ length: Math.ceil(baths) }, (_, i) => guess("bathroom", i)),
 ];
 
-/** Every room of a home, the main one first. Rooms the manager hasn't measured are guessed. */
+/** Every room of a home, the main one first. Rooms the owner hasn't measured are guessed. */
 export const roomsOf = (unit: Pick<Unit, "room" | "beds" | "baths">): TourRoom[] => {
   const { w, d, h, more } = unit.room;
   const list = more ?? guessRooms(unit);

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Choice from "@/components/Choice";
+import { FilterButton } from "@/components/Filters";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { PostCard } from "@/components/PostCard";
 import { usePageHead } from "@/hooks/use-page-head";
@@ -57,7 +58,7 @@ export const NewsPost = () => {
   usePageHead(post ? postHead(post) : ready ? { index: false } : undefined);
   return (
     <div className="wrap pb-14 pt-2">
-      <Link to="/news" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All news</Link>
+      <Link to="/news" className="inline-flex min-h-12 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All news</Link>
       <div className="mt-6 max-w-3xl">{post ? <PostCard post={post} full /> : ready ? <h1 className="font-display text-4xl leading-tight">This post is no longer here</h1> : <p className="text-lg" role="status">Loading…</p>}</div>
     </div>
   );
@@ -68,17 +69,21 @@ const News = () => {
   const [kind, setKind] = useState<"all" | PostKind>("all");
   const [editing, setEditing] = useState<Post | "new" | null>(null);
   const shown = posts.filter((p) => kind === "all" || p.kind === kind);
+  const show = (id: string) => <Choice legend="Show" name={`${id}news-kind`} value={kind} onChange={(v) => setKind(v)} options={[{ value: "all", label: "All" }, { value: "news", label: "News" }, { value: "video", label: "Videos" }, { value: "tweet", label: "Posts from X" }]} />;
 
   return (
     <>
-      <PageHead title="Property news" action={staff && <Button size="lg" onClick={() => setEditing("new")}><Plus /> Add a post</Button>}>
+      <PageHead title="Property news" action={<>
+        <FilterButton quiet={staff} label="Filter news" set={Number(kind !== "all")} result={`${shown.length} ${shown.length === 1 ? "post" : "posts"}`} onClear={() => setKind("all")}>{show}</FilterButton>
+        {staff && <Button size="lg" onClick={() => setEditing("new")}><Plus /> Add a post</Button>}
+      </>}>
         News, videos and posts about buying, building and owning property in Zimbabwe.
       </PageHead>
       <div className="wrap space-y-14 pb-14">
         <div>
-          <div className="max-w-lg"><Choice legend="Show" name="news-kind" value={kind} onChange={(v) => setKind(v)} options={[{ value: "all", label: "All" }, { value: "news", label: "News" }, { value: "video", label: "Videos" }, { value: "tweet", label: "Posts from X" }]} /></div>
+          <div className="mb-8 max-w-lg max-lg:hidden">{show("")}</div>
           <h2 className="sr-only">Latest</h2>
-          <ul className="mt-8 grid gap-x-8 gap-y-12 md:grid-cols-2 lg:grid-cols-3">{shown.map((p) => <li key={p.id}><PostCard post={p} /></li>)}</ul>
+          <ul className="grid gap-x-8 gap-y-12 md:grid-cols-2 lg:grid-cols-3">{shown.map((p) => <li key={p.id}><PostCard post={p} /></li>)}</ul>
           {!shown.length && <p className="rounded-3xl bg-card p-8 text-lg">{kind === "tweet" ? "No posts from X yet." : "Nothing here yet."}</p>}
         </div>
         {staff && data.posts.length > 0 && (

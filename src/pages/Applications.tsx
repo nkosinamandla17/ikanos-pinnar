@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import Code from "@/components/Code";
 import { Field, Modal, PageHead, Section, Tag } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { addDays, addMonths, showDate, today } from "@/lib/dates";
@@ -32,6 +34,7 @@ const SignDialog = ({ app, rent, unitName, onClose }: { app: Application; rent: 
 const Applications = () => {
   const { data, add, update } = usePortfolio();
   const [signing, setSigning] = useState<Application | null>(null);
+  const navigate = useNavigate();
   const unitOf = (a: Application) => data.units.find((u) => u.id === a.unitId);
   const rentOf = (a: Application) => unitOf(a)?.rent ?? 0;
   const waiting = data.applications.filter((a) => a.status === "new");
@@ -45,9 +48,10 @@ const Applications = () => {
   const toggle = (a: Application, step: Step) => update("applications", a.id, { done: a.done.includes(step) ? a.done.filter((s) => s !== step) : [...a.done, step] });
   const moveIn = async (a: Application) => {
     const start = today();
-    if (!await add("leases", { id: newId("l"), unitId: a.unitId, tenant: a.name, email: a.email, offer: null, terms: [{ start, end: addDays(addMonths(start, 12), -1), rent: rentOf(a) }] })) return;
+    const id = newId("l");
+    if (!await add("leases", { id, unitId: a.unitId, tenant: a.name, email: a.email, offer: null, terms: [{ start, end: addDays(addMonths(start, 12), -1), rent: rentOf(a) }] })) return;
     if (!await update("applications", a.id, { status: "moved-in" })) return;
-    toast(`${a.name} has moved in. The lease and first rent charge are set up.`);
+    toast(`${a.name} has moved in. The lease and first rent charge are set up.`, { duration: 12000, action: { label: "Invite them", onClick: () => navigate("/units", { state: { find: unitOf(a)?.code, invite: id } }) } });
   };
 
   return (
@@ -66,7 +70,7 @@ const Applications = () => {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="font-display text-2xl leading-tight">{a.name}</h3>
-                      <p className="text-muted-foreground">{unitOf(a)?.name}, {money(rentOf(a))} a month. Applied {showDate(a.created)}</p>
+                      <p className="text-muted-foreground">{unitOf(a)?.name} <Code>{unitOf(a)?.code}</Code>, {money(rentOf(a))} a month. Applied {showDate(a.created)}</p>
                     </div>
                     <p className="text-right"><span className="font-display text-4xl leading-none tabular-nums">{s.score}</span><span className="text-muted-foreground"> / 100</span></p>
                   </div>
@@ -75,8 +79,8 @@ const Applications = () => {
                     {s.factors.map((f) => <li key={f.label} className="flex justify-between gap-4 border-b border-border py-1.5"><span>{f.label}</span><span className="shrink-0 tabular-nums">{f.points} of {f.max}</span></li>)}
                   </ul>
                   <div className="mt-auto flex gap-2">
-                    <Button className="h-11 flex-1" onClick={() => decide(a, "approved")}>Approve</Button>
                     <Button variant="outline" className="h-11 flex-1" onClick={() => decide(a, "declined")}>Decline</Button>
+                    <Button className="h-11 flex-1" onClick={() => decide(a, "approved")}>Approve</Button>
                   </div>
                 </li>
               );
@@ -92,7 +96,7 @@ const Applications = () => {
               return (
                 <li key={a.id} className="flex flex-col rounded-3xl bg-card p-6">
                   <h3 className="font-display text-2xl leading-tight">{a.name}</h3>
-                  <p className="text-muted-foreground">{unitOf(a)?.name}, {money(rentOf(a))} a month</p>
+                  <p className="text-muted-foreground">{unitOf(a)?.name} <Code>{unitOf(a)?.code}</Code>, {money(rentOf(a))} a month</p>
                   <ul className="mb-5 mt-3">
                     {ONBOARDING.map(([step, label]) => (
                       <li key={step} className="border-b border-border">

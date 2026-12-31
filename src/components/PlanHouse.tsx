@@ -16,7 +16,7 @@ const load3D = async () => {
 export interface View { angle: number; tilt: number; zoom: number }
 interface PlanHouseProps {
   model: PlanModel;
-  look: { inside: boolean; evening: boolean };
+  look: { inside: boolean; evening: boolean; /** The floor to look into */ floor: number };
   view: View;
   onView: (view: View) => void;
   label: string;

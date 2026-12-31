@@ -8,7 +8,7 @@ export type JobKind = "rent" | "repair" | "message" | "tenant" | "money";
 /** What the filters on the dashboard are called */
 export const KINDS: Record<JobKind, string> = { rent: "Rent", repair: "Repairs", message: "Messages", tenant: "Tenants", money: "Money" };
 
-/** Something waiting for the manager. `rank` 0 comes first. */
+/** Something waiting for the property owner. `rank` 0 comes first. */
 export interface Job {
   rank: 0 | 1 | 2 | 3;
   kind: JobKind;
@@ -24,11 +24,14 @@ export interface Job {
 }
 
 export const nameOfHome = (data: Portfolio, id: string) => data.units.find((u) => u.id === id)?.name ?? "Removed home";
+/** To find a home on the Homes page: two homes can have the same name, but never the same code */
+export const codeOfHome = (data: Portfolio, id: string) => data.units.find((u) => u.id === id)?.code;
 export const nameOfTenant = (data: Portfolio, leaseId: string) => data.leases.find((l) => l.id === leaseId)?.tenant ?? "A former tenant";
 
 /** Everything that needs doing, most urgent first */
 export const todoOf = (data: Portfolio, staff: boolean, day = today()): Job[] => {
   const homeOf = (id: string) => nameOfHome(data, id);
+  const codeOf = (id: string) => codeOfHome(data, id);
   const current = data.leases.filter((l) => leaseEnd(l) >= day);
   return [
     ...data.payments.filter((p) => isOverdue(p)).map((p): Job => {
@@ -48,7 +51,7 @@ export const todoOf = (data: Portfolio, staff: boolean, day = today()): Job[] =>
     ...data.applications.filter((a) => a.status === "new").map((a): Job => ({ rank: 2, kind: "tenant", icon: "applicant", tone: "neutral", text: `${a.name} wants to rent ${homeOf(a.unitId)}`, note: `Applied on ${showDate(a.created)}.`, act: "Decide", to: "/applications", find: a.name })),
     ...data.jobs.filter((j) => j.status === "new").map((j): Job => ({ rank: 2, kind: "money", icon: "company", tone: "neutral", text: `${j.name} asked for a company`, note: j.need, act: "Help them", to: "/commission", find: j.name })),
     ...data.accounts.filter((a) => a.status === "requested").map((a): Job => ({ rank: 2, kind: "money", icon: "account", tone: "neutral", text: `${a.client} asked for a client account`, note: a.title, act: "Open it", to: "/funds", find: a.client })),
-    ...current.filter((l) => leaseEnd(l) <= addDays(day, 90) && l.offer?.status !== "sent" && !data.leases.some((o) => o.unitId === l.unitId && leaseStart(o) > leaseEnd(l))).map((l): Job => ({ rank: daysBetween(day, leaseEnd(l)) < 40 ? 2 : 3, kind: "tenant", icon: "lease", tone: "neutral", text: `${l.tenant}'s lease ends on ${showDate(leaseEnd(l))}`, note: `Ask if they want to stay at ${homeOf(l.unitId)}.`, act: "Offer to renew", to: "/units", find: homeOf(l.unitId) })),
+    ...current.filter((l) => leaseEnd(l) <= addDays(day, 90) && l.offer?.status !== "sent" && !data.leases.some((o) => o.unitId === l.unitId && leaseStart(o) > leaseEnd(l))).map((l): Job => ({ rank: daysBetween(day, leaseEnd(l)) < 40 ? 2 : 3, kind: "tenant", icon: "lease", tone: "neutral", text: `${l.tenant}'s lease ends on ${showDate(leaseEnd(l))}`, note: `Ask if they want to stay at ${homeOf(l.unitId)}.`, act: "Offer to renew", to: "/units", find: codeOf(l.unitId) })),
     ...(staff && sumOf(data.commissions, "due") > 0 ? [{ rank: 3, kind: "money", icon: "commission", tone: "neutral", text: `${cash(sumOf(data.commissions, "due"))} commission to collect`, note: "From sales, rent and companies.", act: "See who owes it", to: "/commission" } satisfies Job] : []),
   ].sort((a, b) => a.rank - b.rank);
 };
@@ -67,7 +70,7 @@ export const comingUp = (data: Portfolio, day = today()) => {
   return [
     ...(rent.tenants ? [{ on: rent.on, text: `${money(rent.amount)} rent is due`, note: `From ${rent.tenants} ${rent.tenants === 1 ? "tenant" : "tenants"}`, to: "/payments", find: undefined as string | undefined }] : []),
     ...data.tickets.filter((t) => t.status === "scheduled" && t.visit && t.visit >= day).map((t) => ({ on: t.visit!, text: t.title, note: `${t.vendor || "Repair"} at ${nameOfHome(data, t.unitId)}`, to: "/maintenance", find: t.title })),
-    ...data.leases.filter((l) => leaseEnd(l) >= day && leaseEnd(l) <= until).map((l) => ({ on: leaseEnd(l), text: `${l.tenant}'s lease ends`, note: nameOfHome(data, l.unitId), to: "/units", find: nameOfHome(data, l.unitId) })),
-    ...data.leases.filter((l) => leaseStart(l) > day && leaseStart(l) <= until).map((l) => ({ on: leaseStart(l), text: `${l.tenant} moves in`, note: nameOfHome(data, l.unitId), to: "/units", find: nameOfHome(data, l.unitId) })),
+    ...data.leases.filter((l) => leaseEnd(l) >= day && leaseEnd(l) <= until).map((l) => ({ on: leaseEnd(l), text: `${l.tenant}'s lease ends`, note: nameOfHome(data, l.unitId), to: "/units", find: codeOfHome(data, l.unitId) })),
+    ...data.leases.filter((l) => leaseStart(l) > day && leaseStart(l) <= until).map((l) => ({ on: leaseStart(l), text: `${l.tenant} moves in`, note: nameOfHome(data, l.unitId), to: "/units", find: codeOfHome(data, l.unitId) })),
   ].sort((a, b) => a.on.localeCompare(b.on));
 };

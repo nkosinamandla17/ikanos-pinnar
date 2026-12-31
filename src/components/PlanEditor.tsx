@@ -14,6 +14,7 @@ const HELP: Record<Tool, string> = {
   gap: "Tap a wall to open it up with no door, or drag along the wall to set the width.",
   erase: "Tap a door, a window or a wall to remove it.",
 };
+const UPSTAIRS = "Tap a wall to put a door there, or drag along the wall to set its width. Tap a door again to turn it. In an outside wall it becomes a glass door with a balcony, or it opens onto the roof below.";
 const COLOURS: Record<Kind, string> = { door: "#c2410c", window: "#0e7490", gap: "#a16207" };
 const NAMES: Record<Kind, string> = { door: "door", window: "window", gap: "open gap" };
 const WIDTHS: Record<Kind, number> = { door: toFeet(0.85), window: toFeet(1.5), gap: toFeet(1.2) };
@@ -27,10 +28,10 @@ const along = (w: PlanWall, [x, y]: Point) => {
 };
 const spotOn = (w: PlanWall, at: number): Point => { const { ux, uy } = along(w, w.a); return [w.a[0] + ux * at, w.a[1] + uy * at]; };
 
-interface PlanEditorProps { plan: FloorPlan; /** Where to write the number of each room */ rooms: { x: number; y: number }[]; onWalls: (walls: PlanWall[]) => void; onUndo?: () => void }
+interface PlanEditorProps { plan: FloorPlan; /** Where to write the number of each room */ rooms: { x: number; y: number }[]; /** Walls of the floor below, when there is one */ below?: PlanWall[]; onWalls: (walls: PlanWall[]) => void; onUndo?: () => void }
 
 /** The drawing with the walls we found on top, to check and correct */
-const PlanEditor = ({ plan, rooms, onWalls, onUndo }: PlanEditorProps) => {
+const PlanEditor = ({ plan, rooms, below, onWalls, onUndo }: PlanEditorProps) => {
   const { walls, w, h, feet } = plan;
   const [tool, setTool] = useState<Tool>("wall");
   const [large, setLarge] = useState(false);
@@ -134,7 +135,7 @@ const PlanEditor = ({ plan, rooms, onWalls, onUndo }: PlanEditorProps) => {
   return (
     <div className="space-y-3">
       <Choice legend="What do you want to change?" name="plan-tool" value={tool} onChange={(next) => setTool(next)} options={TOOLS} />
-      <p className="min-h-[3em] text-muted-foreground">{HELP[tool]}</p>
+      <p className="min-h-[3em] text-muted-foreground">{below && tool === "door" ? UPSTAIRS : HELP[tool]}</p>
       <div className="overflow-auto rounded-2xl border border-border bg-white" tabIndex={large ? 0 : undefined} role={large ? "region" : undefined} aria-label={large ? "Your floor plan, enlarged" : undefined}>
         <svg
           ref={svg} viewBox={`0 0 ${w} ${h}`} role="group" aria-label={`Your floor plan with ${walls.length} walls marked on it`}
@@ -142,6 +143,7 @@ const PlanEditor = ({ plan, rooms, onWalls, onUndo }: PlanEditorProps) => {
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
         >
           <image href={plan.picture} width={w} height={h} opacity={0.5} />
+          {below?.map((x, i) => <line key={`below-${i}`} x1={x.a[0]} y1={x.a[1]} x2={x.b[0]} y2={x.b[1]} stroke="#7c3aed" strokeOpacity={0.55} strokeWidth={w / 260} strokeDasharray={`${w / 90} ${w / 140}`} pointerEvents="none" />)}
           {walls.map((x, i) => (
             <g key={i}>
               <line x1={x.a[0]} y1={x.a[1]} x2={x.b[0]} y2={x.b[1]} stroke="#1d4ed8" strokeOpacity={0.75} strokeWidth={Math.max(x.t, w / 160)} strokeLinecap="square" {...usable(label(x))} onKeyDown={key(i)} className="outline-offset-2 focus-visible:outline focus-visible:outline-4" />
@@ -163,7 +165,7 @@ const PlanEditor = ({ plan, rooms, onWalls, onUndo }: PlanEditorProps) => {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          {([["Wall", "#1d4ed8"], ["Door", COLOURS.door], ["Window", COLOURS.window], ["Open gap", COLOURS.gap]] as const).map(([name, colour]) => <li key={name} className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: colour }} />{name}</li>)}
+          {([["Wall", "#1d4ed8"], ["Door", COLOURS.door], ["Window", COLOURS.window], ["Open gap", COLOURS.gap], ...(below ? [["Floor below", "#7c3aed"]] : [])] as [string, string][]).map(([name, colour]) => <li key={name} className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: colour }} />{name}</li>)}
         </ul>
         <div className="flex gap-2">
           <Button variant="outline" className="h-11" onClick={onUndo} disabled={!onUndo}><Undo2 /> Undo</Button>

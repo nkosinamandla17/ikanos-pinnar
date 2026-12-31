@@ -17,6 +17,8 @@ export const pages = async () => {
   const list = [
     ...PUBLIC_PATHS.map((path) => ({ path, file: path === "/" ? "index.html" : `${path.slice(1)}/index.html`, head: headFor(path), post: undefined, source: SOURCES[path], changed: undefined as string | undefined })),
     ...posts.map((post) => ({ path: `/news/${post.id}`, file: `news/${post.id}/index.html`, head: postHead(post), post, source: "News", changed: post.date as string | undefined })),
+    // Not for search engines, but its link is sent around, so it needs its own title and text in a preview
+    { path: "/join", file: "join/index.html", head: headFor("/join"), post: undefined, source: "Join", changed: undefined },
     { path: "/404", file: "404.html", head: headFor("/404"), post: undefined, source: undefined, changed: undefined },
   ];
   await Promise.all(list.map((p) => loadPage(p.path)));

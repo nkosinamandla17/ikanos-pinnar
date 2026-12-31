@@ -76,8 +76,8 @@ const Papers = () => {
             <div>
               <h2 className="font-semibold">Where this comes from</h2>
               <p className="mt-1 text-muted-foreground">Checked {showDate(PAPERS_CHECKED)}. This is general information, not legal advice. Rules change and councils differ, so confirm with yours.</p>
-              <ul className="mt-3 space-y-1">
-                {SOURCES.map(([name, url]) => <li key={url}><a className="inline-flex min-h-9 items-center gap-2 underline underline-offset-4" href={url} target="_blank" rel="noreferrer">{name}<ExternalLink className="h-4 w-4 shrink-0" aria-hidden /></a></li>)}
+              <ul className="mt-3 lg:space-y-1">
+                {SOURCES.map(([name, url]) => <li key={url}><a className="inline-flex min-h-12 items-center gap-2 py-1 underline lg:min-h-9 underline-offset-4" href={url} target="_blank" rel="noreferrer">{name}<ExternalLink className="h-4 w-4 shrink-0" aria-hidden /></a></li>)}
               </ul>
             </div>
           </aside>

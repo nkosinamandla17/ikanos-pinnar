@@ -4,10 +4,13 @@ import { toast } from "sonner";
 import { STARTER_POSTS } from "@/data/news";
 import { samplePortfolio } from "@/data/seed";
 import { useStored } from "@/hooks/use-stored";
+import { newCode } from "@/lib/codes";
 import { withCommissions, withHistory, type Job } from "@/lib/commission";
 import { today } from "@/lib/dates";
+import { viewInvite, withInvite, withTenant, withoutTenant, type InviteView } from "@/lib/invites";
 import { newestFirst, type Post } from "@/lib/posts";
-import { acceptOffer, isPortfolio, leaseFor, newId, withRent, type Application, type Portfolio, type Ticket, type Unit } from "@/lib/property";
+import { acceptOffer, isPortfolio, leaseFor, newId, withRent, type Application, type Lease, type Portfolio, type Ticket, type Unit } from "@/lib/property";
+import type { Role } from "@/lib/role";
 import { EMPTY, LISTS, fromRow, toPortfolio, toRow } from "@/lib/rows";
 import type { ClientAccount, Entry, Purchase, Sale } from "@/lib/sales";
 import { supabase } from "@/lib/supabase";
@@ -27,9 +30,9 @@ interface Store {
   user: User | null;
   /** Changes made by others show at once, instead of at the next check */
   instant: boolean;
-  /** What the manager works with */
+  /** What the property owner works with */
   data: Portfolio;
-  /** What the tenant sees. The demo shows every tenant; a real account sees only its own home. */
+  /** What the tenant sees. The demo shows every tenant who has joined; a real account sees only its own home. */
   home: Portfolio;
   /** Advertised empty homes, visible to everyone */
   listings: Unit[];
@@ -47,7 +50,17 @@ interface Store {
   reportPaid: (leaseId: string) => Promise<boolean>;
   reportTicket: (leaseId: string, t: Pick<Ticket, "title" | "category" | "priority" | "photo">) => Promise<boolean>;
   answerOffer: (leaseId: string, accept: boolean) => Promise<boolean>;
-  writeToManager: (leaseId: string, body: string) => Promise<boolean>;
+  writeToOwner: (leaseId: string, body: string) => Promise<boolean>;
+  /** Makes this tenant a new invitation link. An older one stops working. */
+  invite: (leaseId: string) => Promise<boolean>;
+  /** Cancels a tenant's link, and shuts them out if they had already joined */
+  uninvite: (leaseId: string) => Promise<boolean>;
+  /** Reads an invitation for whoever holds its link. Null when there is none, rejected when we couldn't ask. */
+  readInvite: (token: string) => Promise<InviteView | null>;
+  /** Links the home to the person who is signed in. Answers with the lease, or null after telling them what went wrong. */
+  acceptInvite: (token: string) => Promise<string | null>;
+  /** Adds a side to someone's account, such as a tenant who also has a home to let */
+  takeSide: (side: Role) => Promise<boolean>;
   makeOffer: (b: Buyer) => Promise<boolean>;
   requestService: (r: ServiceRequest) => Promise<boolean>;
   requestAccount: (a: AccountRequest) => Promise<boolean>;
@@ -65,9 +78,16 @@ const Context = createContext<Store | null>(null);
 const firstData = () => {
   try {
     const saved = JSON.parse(localStorage.getItem("ikainos-portfolio-5") ?? localStorage.getItem("ikainos-portfolio-4") ?? localStorage.getItem("ikainos-portfolio-3") ?? localStorage.getItem("ikainos-portfolio") ?? "null");
-    const { sales, purchases, accounts, entries, rates, partners, jobs } = samplePortfolio();
-    const old: unknown = { messages: [], posts: [], sales, purchases, accounts, entries, rates, partners, jobs, commissions: [], ...saved };
-    if (isPortfolio(old)) return withHistory({ ...old, units: old.units.map((u) => ({ listed: true, ...u })) });
+    const { units, leases, invites, sales, purchases, accounts, entries, rates, partners, jobs } = samplePortfolio();
+    const taken: string[] = units.map((u) => u.code);
+    const code = (u: Unit) => { const c = u.code ?? units.find((s) => s.id === u.id)?.code ?? newCode(u.name, taken); taken.push(c); return c; };
+    const old: unknown = {
+      messages: [], posts: [], sales, purchases, accounts, entries, rates, partners, jobs, commissions: [],
+      invites: invites.filter((i) => saved.leases.some((l: Lease) => l.id === i.leaseId)), ...saved,
+      units: saved.units.map((u: Unit) => ({ listed: true, ...u, code: code(u) })),
+      leases: saved.leases.map((l: Lease) => ({ joined: leases.find((s) => s.id === l.id)?.joined ?? null, ...l })),
+    };
+    if (isPortfolio(old)) return withHistory(old);
   } catch {
     // Unreadable: start from the sample.
   }
@@ -79,7 +99,7 @@ const DemoProvider = ({ children }: { children: ReactNode }) => {
   const [stored, setData] = useStored<Portfolio>("ikainos-portfolio-5", sample, isPortfolio);
   const data = useMemo(() => withRent(stored), [stored]);
 
-  // Keep changes made in another tab, such as the tenant view beside the manager's
+  // Keep changes made in another tab, such as the tenant's side beside the owner's
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== "ikainos-portfolio-5" || !e.newValue) return;
@@ -113,7 +133,12 @@ const DemoProvider = ({ children }: { children: ReactNode }) => {
       answerOffer: (leaseId, accept) => change((p) => ({
         ...p, leases: p.leases.map((l) => (l.id !== leaseId || !l.offer ? l : accept ? acceptOffer(l) : { ...l, offer: { ...l.offer, status: "declined" } })),
       })),
-      writeToManager: (leaseId, body) => add("messages", { id: newId("m"), leaseId, sender: "tenant", body, sent: new Date().toISOString() }),
+      writeToOwner: (leaseId, body) => add("messages", { id: newId("m"), leaseId, sender: "tenant", body, sent: new Date().toISOString() }),
+      invite: (leaseId) => change((p) => withInvite(p, leaseId)),
+      uninvite: (leaseId) => change((p) => withoutTenant(p, leaseId)),
+      readInvite: async (token) => viewInvite(data, token),
+      acceptInvite: async (token) => { await change((p) => withTenant(p, token)); return data.invites.find((i) => i.token === token)?.leaseId ?? null; },
+      takeSide: async () => true,
       makeOffer: (b) => add("purchases", { ...b, id: newId("p"), created: today(), status: "new", done: [] }),
       requestService: (r) => add("jobs", { ...r, id: newId("j"), created: today(), status: "new", price: null }),
       requestAccount: (a) => add("accounts", { ...a, id: newId("c"), stage: 0, status: "requested", created: today() }),
@@ -158,16 +183,18 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<{ owner: string | null | undefined; data: Portfolio; home: Portfolio; listings: Unit[]; forSale: Sale[]; posts: Post[]; partners: string[]; staff: boolean }>({ owner: undefined, data: EMPTY, home: EMPTY, listings: [], forSale: [], posts: STARTER_POSTS, partners: [], staff: false });
   const version = useRef(0);
   const warned = useRef(false);
+  const again = useRef<ReturnType<typeof setTimeout>>();
   const userId = user === undefined ? undefined : user?.id ?? null;
 
   useEffect(() => {
-    const { data } = db.auth.onAuthStateChange((_, session) => setUser((old) => (old && old.id === session?.user.id ? old : session?.user ?? null)));
+    const { data } = db.auth.onAuthStateChange((_, session) => setUser((old) => (old && old.id === session?.user.id && JSON.stringify(old.user_metadata) === JSON.stringify(session.user.user_metadata) ? old : session?.user ?? null)));
     return () => data.subscription.unsubscribe();
   }, []);
 
   const refresh = useCallback(async () => {
     if (userId === undefined) return;
     const mine = ++version.current;
+    clearTimeout(again.current);
     try {
       const listings = (await call("listings") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), listed: true }) as unknown as Unit);
       const forSale = (await call("sale_listings") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), listed: true }) as unknown as Sale);
@@ -185,8 +212,10 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
       if (mine === version.current) setState({ owner: userId, data, home, listings, forSale, posts, partners, staff });
       warned.current = false;
     } catch {
-      if (!warned.current) toast.error("Couldn't load the latest data. Trying again shortly.");
+      if (warned.current) return; // the timer below keeps trying
       warned.current = true;
+      // Often a single request got lost on the way. Someone who has just joined or saved shouldn't wait for the timer.
+      again.current = setTimeout(() => refresh().then(() => { if (warned.current) toast.error("Couldn't load the latest data. Trying again shortly."); }), 2000);
     }
   }, [userId]);
 
@@ -195,7 +224,7 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
     const visible = () => { if (document.visibilityState === "visible") refresh(); };
     const timer = setInterval(visible, 20000);
     document.addEventListener("visibilitychange", visible);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+    return () => { clearInterval(timer); clearTimeout(again.current); document.removeEventListener("visibilitychange", visible); };
   }, [refresh]);
 
   // The database says when something of ours changed, and we load it again. The timer above stays as a fallback.
@@ -243,7 +272,18 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
       reportPaid: (lease) => save(() => call("tenant_report_payment", { p_lease: lease })),
       reportTicket: (lease, t) => save(() => call("tenant_report_ticket", { p_lease: lease, p_title: t.title, p_category: t.category, p_priority: t.priority, p_photo: t.photo })),
       answerOffer: (lease, accept) => save(() => call("tenant_answer_offer", { p_lease: lease, p_accept: accept })),
-      writeToManager: (lease, body) => save(() => call("tenant_send_message", { p_lease: lease, p_body: body })),
+      writeToOwner: (lease, body) => save(() => call("tenant_send_message", { p_lease: lease, p_body: body })),
+      invite: (lease) => save(() => call("invite_tenant", { p_lease: lease })),
+      uninvite: (lease) => save(() => call("uninvite_tenant", { p_lease: lease })),
+      readInvite: (token) => call("invite_details", { p_token: token }),
+      acceptInvite: async (token) => {
+        let lease: string | null = null;
+        await save(async () => { lease = await call("accept_invite", { p_token: token }); });
+        // The invitation was kept with the account while its email was being confirmed. It has done its work.
+        if (lease && user?.user_metadata.invite) await db.auth.updateUser({ data: { invite: null } });
+        return lease;
+      },
+      takeSide: (side) => save(async () => { const { error } = await db.auth.updateUser({ data: { side } }); if (error) throw error; }),
       makeOffer: (b) => save(() => call("make_offer", { p_sale: b.saleId, p_name: b.name, p_email: b.email, p_phone: b.phone, p_amount: b.amount, p_funding: b.funding, p_message: b.message })),
       requestService: (r) => save(() => call("request_service", { p_provider: r.providerId, p_name: r.name, p_email: r.email, p_phone: r.phone, p_place: r.place, p_need: r.need })),
       requestAccount: (a) => save(() => call("client_request_account", { p_client: a.client, p_country: a.country, p_purpose: a.purpose, p_title: a.title, p_place: a.place, p_budget: a.budget })),

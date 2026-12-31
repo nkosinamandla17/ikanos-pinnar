@@ -1,8 +1,9 @@
 -- Ikanós Pinnâh database. Paste this whole file into the Supabase SQL editor and run it once.
 --
 -- Who can do what:
---   Managers   read and change only the rows they own (row level security on every table).
---   Tenants    have no access to any table. They use the tenant_* functions, matched by confirmed email.
+--   Owners     read and change only the rows they own (row level security on every table).
+--   Tenants    have no access to any table. They use the tenant_* functions. invitations.sql, which has to be run
+--              as well, matches them by the invitation they accepted instead of by their email address.
 --   Everyone   can list advertised empty homes and apply for one. Nothing else.
 
 begin;
@@ -165,7 +166,7 @@ create index on public.expenses (owner);
 create index on public.messages (owner);
 create index on public.messages (lease_id);
 
--- ---------- Managers: only their own rows ----------
+-- ---------- Property owners: only their own rows. Their messages are marked "manager". ----------
 
 do $$
 declare t text;

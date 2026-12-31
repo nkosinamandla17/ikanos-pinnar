@@ -59,7 +59,7 @@ export const Ledger = ({ account, entries, action }: { account: ClientAccount; e
               <div>
                 <p><strong>{e.label}</strong>{e.detail && `, ${e.detail}`}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-2"><Tag tone={tone}>{text}</Tag><span className="text-muted-foreground">{showDate(e.settled ?? e.date)}{!!e.fee && `. Includes our fee of ${cash(e.fee)}`}</span></p>
-                {e.photo && <details className="mt-2"><summary className="min-h-9 cursor-pointer underline underline-offset-4">See the photo or receipt</summary><img src={e.photo.src} alt={`For ${e.label}`} className="mt-2 max-h-96 rounded-xl" /></details>}
+                {e.photo && <details className="mt-2"><summary className="cursor-pointer py-3 lg:py-1.5 underline underline-offset-4">See the photo or receipt</summary><img src={e.photo.src} alt={`For ${e.label}`} className="mt-2 max-h-96 rounded-xl" /></details>}
               </div>
               <p className={`text-xl font-semibold tabular-nums ${e.status === "declined" ? "line-through" : ""}`}>{e.kind === "in" ? "+" : "−"}{cash(total(e))}</p>
               <div className="flex gap-2 md:min-w-48 md:justify-end">{action(e)}</div>

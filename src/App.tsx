@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import Layout, { SignedIn } from "@/components/Layout";
+import Layout, { SideOnly, SignedIn } from "@/components/Layout";
 import StaffOnly from "@/components/StaffOnly";
 import { PortfolioProvider } from "@/hooks/use-portfolio";
 import { page } from "@/lib/pages";
@@ -9,6 +9,7 @@ import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
 
 const Login = page("/login", () => import("./pages/Login"));
+const Join = page("/join", () => import("./pages/Join"));
 const Buy = page("/buy", () => import("./pages/Buy"));
 const Property = page("/buy/:saleId", () => import("./pages/Property"));
 const News = page("/news", () => import("./pages/News"));
@@ -29,11 +30,11 @@ const Sales = page("/sales", () => import("./pages/Sales"));
 const Funds = page("/funds", () => import("./pages/Funds"));
 const Commission = page("/commission", () => import("./pages/Commission"));
 const Account = page("/account", () => import("./pages/Account"));
-const Tenant = page("/tenant", () => import("./pages/Tenant"));
-/** The menu and top bar of the management pages, which visitors never need to load */
-const AppLayout = page(["/overview", "/units", "/applications", "/maintenance", "/payments", "/messages", "/sales", "/funds", "/commission", "/account", "/tenant"], () => import("./components/AppLayout"));
+const Tenant = page(["/tenant", "/tenant/:part"], () => import("./pages/Tenant"));
+/** The menu and top bar of the account pages, which visitors never need to load */
+const AppLayout = page(["/overview", "/units", "/applications", "/maintenance", "/payments", "/messages", "/sales", "/funds", "/commission", "/account", "/tenant", "/tenant/:part"], () => import("./components/AppLayout"));
 
-/** `router` differs: the browser's own in main.tsx, a fixed address when pages are built in entry-server.tsx. New pages also go in vercel.json. */
+/** `router` differs: the browser's own in main.tsx, a fixed address when pages are built in entry-server.tsx. New pages also go in vercel.json, and private ones in lib/role.ts. */
 const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
   <PortfolioProvider>
     <Toaster theme="light" />
@@ -42,6 +43,7 @@ const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
         <Route element={<Layout />}>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/join" element={<Join />} />
           <Route path="/buy" element={<Buy />} />
           <Route path="/buy/:saleId" element={<Property />} />
           <Route path="/news" element={<News />} />
@@ -56,17 +58,21 @@ const App = ({ router }: { router: (routes: ReactNode) => ReactNode }) => (
         </Route>
         <Route element={<Suspense fallback={<p className="wrap py-20 text-lg" role="status">Loading…</p>}><AppLayout /></Suspense>}>
           <Route element={<SignedIn />}>
-            <Route path="/overview" element={<Overview />} />
-            <Route path="/units" element={<Units />} />
-            <Route path="/applications" element={<Applications />} />
-            <Route path="/maintenance" element={<Maintenance />} />
-            <Route path="/payments" element={<Payments />} />
-            <Route path="/messages" element={<Messages />} />
-            <Route path="/sales" element={<StaffOnly><Sales /></StaffOnly>} />
-            <Route path="/funds" element={<StaffOnly><Funds /></StaffOnly>} />
-            <Route path="/commission" element={<StaffOnly><Commission /></StaffOnly>} />
+            <Route element={<SideOnly side="owner" />}>
+              <Route path="/overview" element={<Overview />} />
+              <Route path="/units" element={<Units />} />
+              <Route path="/applications" element={<Applications />} />
+              <Route path="/maintenance" element={<Maintenance />} />
+              <Route path="/payments" element={<Payments />} />
+              <Route path="/messages" element={<Messages />} />
+              <Route path="/sales" element={<StaffOnly><Sales /></StaffOnly>} />
+              <Route path="/funds" element={<StaffOnly><Funds /></StaffOnly>} />
+              <Route path="/commission" element={<StaffOnly><Commission /></StaffOnly>} />
+            </Route>
+            <Route element={<SideOnly side="tenant" />}>
+              <Route path="/tenant/:part?" element={<Tenant />} />
+            </Route>
             <Route path="/account" element={<Account />} />
-            <Route path="/tenant" element={<Tenant />} />
           </Route>
         </Route>
       </Routes>,

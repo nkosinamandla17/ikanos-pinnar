@@ -1,4 +1,4 @@
-import { lengthOf, shapeOf, type Kind, type Opening, type PlanWall } from "@/lib/floor-plan";
+import { grow, lengthOf, shapeOf, type Kind, type Opening, type PlanWall } from "@/lib/floor-plan";
 
 /**
  * Finds walls, doors and windows in a picture of a floor plan. It is plain arithmetic on the picture's points,
@@ -436,7 +436,10 @@ const tidy = (all: Placed[], D: number): PlanWall[] => {
   }).filter((q) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) > D);
 };
 
-export interface Reading { walls: PlanWall[]; /** What the walls look like in the drawing */ style: "solid" | "double" | "single"; thick: number }
+export interface Reading { walls: PlanWall[]; /** What the walls look like in the drawing */ style: "solid" | "double" | "single"; thick: number; /** How much it looks like a building */ score: number; /** Where the picture could be cut, if these are two buildings side by side. The likeliest comes first. */ seams?: Seam[] }
+
+/** A strip between two buildings */
+export interface Seam { at: number; level: boolean }
 
 export const readPlan = (picture: Grey): Reading => {
   const level = inkOf(picture);
@@ -457,13 +460,12 @@ export const readPlan = (picture: Grey): Reading => {
   const solids = commonest(views.flatMap((v) => v.thick.map((b): [number, number] => [tall(b), long(b)])), 4, most, 4);
   const doubles = commonest(clean, 4.5, most, 5);
 
-  let best = 0;
-  let found: Reading = { walls: [], style: "single", thick: 0 };
+  let found: Reading = { walls: [], style: "single", thick: 0, score: 0 };
   const attempt = (pieces: Bar[][], D: number, style: Reading["style"], trust = 1) => {
     const runs = [0, 1].map((i) => runsOf(views[i], pieces[i], pieces[1 - i], D));
     if (style !== "single") runs.forEach((r, i) => windowsIn(views[i], r, D));
     const { walls, score } = building([...runs[0].map((run) => ({ run, up: false })), ...runs[1].map((run) => ({ run, up: true }))], D, level.w * level.h);
-    if (score * trust > best) { best = score * trust; found = { walls, style, thick: D }; }
+    if (score * trust > found.score) found = { walls, style, thick: D, score: score * trust };
   };
   for (const { at: D } of solids) attempt(views.map((v) => v.thick.filter((b) => tall(b) > D * 0.3 && tall(b) < D * 1.35)), D, "solid", 1.2);
   for (const { at: D, total } of doubles) {
@@ -480,7 +482,182 @@ export const readPlan = (picture: Grey): Reading => {
   // Walls drawn as one line have no thickness of their own, so give them one that suits the size of the drawing
   const D = Math.max(6, size / 90);
   attempt(views.map((v) => joined(v.all.filter((b) => tall(b) < D), D * 0.5, 2).filter((b) => long(b) > size * 0.03).map((b) => ({ ...b, y0: mid(b) - D / 2, y1: mid(b) + D / 2 }))), D, "single", 0.55);
-  return found;
+  if (!found.score) return found;
+  return { ...found, seams: seamsOf(level, found.walls, found.thick) };
+};
+
+type Bounds = [x0: number, y0: number, x1: number, y1: number];
+const boundsOf = (walls: PlanWall[]): Bounds => {
+  const [xs, ys] = [walls.flatMap((q) => [q.a[0], q.b[0]]), walls.flatMap((q) => [q.a[1], q.b[1]])];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+const sizeOf = ([x0, y0, x1, y1]: Bounds) => Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
+
+/* ---------- Sheets with pictures and several plans ---------- */
+
+/** Covers photos and 3D pictures with plain paper, so their edges aren't taken for walls. A drawing is thin lines on pale paper; a photo is dark or busy all over. */
+export const withoutPhotos = (picture: Grey): Grey => {
+  const { w, h, d } = picture;
+  const B = Math.max(8, Math.round(Math.max(w, h) / 50)); // work in squares of this size
+  const [m, n] = [Math.ceil(w / B), Math.ceil(h / B)];
+  const r = Math.round(Math.max(w, h) / 78);
+  const paper = square(square(picture, r, 1), r, -1).d;
+  const [busy, tone] = [new Float32Array(m * n), new Float32Array(m * n)];
+  for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) {
+    let [all, mid, sum] = [0, 0, 0];
+    for (let y = j * B; y < Math.min(h, (j + 1) * B); y += 2) for (let x = i * B; x < Math.min(w, (i + 1) * B); x += 2) {
+      const [v, p] = [d[y * w + x], paper[y * w + x]];
+      all++; sum += p;
+      if (v > p * 0.45 && v < p * 0.93) mid++;
+    }
+    busy[j * m + i] = mid / all; tone[j * m + i] = sum / all;
+  }
+  const tones = [...tone].sort((a, b) => a - b);
+  const pale = tones[Math.floor(tones.length * 0.85)];
+  const is = new Uint8Array(m * n);
+  for (let i = 0; i < is.length; i++) is[i] = tone[i] < pale * 0.62 || (tone[i] < pale * 0.86 && busy[i] > 0.25) || busy[i] > 0.55 ? 1 : 0;
+  // Join squares that are close together, then look at each patch
+  const near = grow(is, m, n, 1);
+  const seen = new Uint8Array(m * n);
+  const out = new Uint8Array(m * n);
+  for (let s = 0; s < near.length; s++) {
+    if (!near[s] || seen[s]) continue;
+    const list = [s];
+    seen[s] = 1;
+    let [x0, y0, x1, y1, count, stir] = [m, n, 0, 0, 0, 0];
+    for (const i of list) {
+      const [x, y] = [i % m, Math.floor(i / m)];
+      stir += busy[i]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); count += is[i];
+      for (const j of [x > 0 ? i - 1 : -1, x < m - 1 ? i + 1 : -1, i - m, i + m]) if (j >= 0 && j < near.length && near[j] && !seen[j]) { seen[j] = 1; list.push(j); }
+    }
+    const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+    // A car, a rug, a coloured room, or a shadow across the page
+    if (area < m * n * 0.08 || count < area * 0.3 || stir < list.length * 0.12) continue;
+    // A photo is a block. Where most of a row or column is pale, the drawing has begun.
+    const share = (from: number, step: number, long: number) => { let k = 0; for (let i = 0; i < long; i++) k += is[from + i * step]; return k / long; };
+    while (y1 > y0 && share(y0 * m + x0, 1, x1 - x0 + 1) < 0.42) y0++;
+    while (y1 > y0 && share(y1 * m + x0, 1, x1 - x0 + 1) < 0.42) y1--;
+    while (x1 > x0 && share(y0 * m + x0, m, y1 - y0 + 1) < 0.3) x0++;
+    while (x1 > x0 && share(y0 * m + x1, m, y1 - y0 + 1) < 0.3) x1--;
+    // What is left between a photo and the edge of the sheet is sky or lawn
+    if (y0 < n * 0.14) y0 = 0;
+    if (x0 < m * 0.14) x0 = 0;
+    if (y1 > n * 0.86) y1 = n - 1;
+    if (x1 > m * 0.86) x1 = m - 1;
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > m * n * 0.8) return picture; // the drawing itself is dark: a blueprint, or a photo taken in poor light
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out[y * m + x] = 1;
+    for (const i of list) if (tone[i] < pale * 0.62) out[i] = 1;
+  }
+  if (!out.includes(1)) return picture;
+  return { w, h, d: d.map((v, i) => (out[Math.floor(Math.floor(i / w) / B) * m + Math.floor((i % w) / B)] ? pale : v)) };
+};
+
+/** The separate drawings on a sheet: cuts it along empty strips, over and over, until nothing falls apart */
+const islandsOf = ({ w, h, d }: Ink): Bounds[] => {
+  const size = Math.max(w, h);
+  const [strip, least] = [size * 0.006, size * 0.12];
+  const out: Bounds[] = [];
+  const cut = ([x0, y0, x1, y1]: Bounds, turns: number) => {
+    const across = (y: number) => { let n = 0; for (let x = x0; x < x1; x++) if (d[y * w + x]) n++; return n; };
+    const down = (x: number) => { let n = 0; for (let y = y0; y < y1; y++) if (d[y * w + x]) n++; return n; };
+    while (y0 < y1 && !across(y0)) y0++;
+    while (y0 < y1 && !across(y1 - 1)) y1--;
+    while (x0 < x1 && !down(x0)) x0++;
+    while (x0 < x1 && !down(x1 - 1)) x1--;
+    if (x1 - x0 < least || y1 - y0 < least) return;
+    // The border of a page is a thin line all the way round, close to the edge of the sheet. Look inside it.
+    if (turns < 8 && x0 < w * 0.08 && y0 < h * 0.08 && x1 > w * 0.92 && y1 > h * 0.92) {
+      /** How far in a line runs along the whole of one side, or 0 */
+      const line = (count: (i: number) => number, from: number, step: 1 | -1, long: number) => {
+        for (let i = 0; i < size * 0.012; i++) if (count(from + i * step) > long * 0.8) { let n = i; while (count(from + n * step) > long * 0.3 && n < size * 0.02) n++; return n - i < size * 0.006 ? n + 2 : 0; }
+        return 0;
+      };
+      const [l, t, r, b] = [line(down, x0, 1, y1 - y0), line(across, y0, 1, x1 - x0), line(down, x1 - 1, -1, y1 - y0), line(across, y1 - 1, -1, x1 - x0)];
+      if (l && t && r && b) return cut([x0 + l, y0 + t, x1 - r, y1 - b], turns + 1);
+    }
+    let [best, at, level] = [strip, 0, false];
+    for (const flat of [false, true]) {
+      let run = 0;
+      for (let i = flat ? y0 : x0; i < (flat ? y1 : x1); i++) {
+        run = (flat ? across(i) : down(i)) < 2 ? run + 1 : 0;
+        if (run > best) { best = run; at = Math.round(i - run / 2); level = flat; }
+      }
+    }
+    if (!at || turns > 12) { out.push([x0, y0, x1, y1]); return; }
+    cut(level ? [x0, y0, x1, at] : [x0, y0, at, y1], turns + 1);
+    cut(level ? [x0, at, x1, y1] : [at, y0, x1, y1], turns + 1);
+  };
+  cut([0, 0, w, h], 0);
+  return out.sort((a, b) => sizeOf(b) - sizeOf(a)).slice(0, 10);
+};
+
+/** Where one set of walls is really two buildings side by side: a strip that nothing but gaps cross. A strip through a house always meets its outside walls. */
+const seamsOf = ({ w, h, d }: Ink, walls: PlanWall[], D: number): Seam[] => {
+  const box = boundsOf(walls);
+  const strips: (Seam & { worth: number })[] = [];
+  // Between two plans there is a corner on both sides. A door has a piece of wall beside it, even where a passage runs right through the house.
+  const corner = (q: PlanWall, k: number, at: number) => walls.some((r) => {
+    const [low, high] = [Math.min(r.a[1 - k], r.b[1 - k]), Math.max(r.a[1 - k], r.b[1 - k])];
+    return r !== q && Math.abs(r.a[k] - r.b[k]) < D && Math.abs((r.a[k] + r.b[k]) / 2 - at) < D * 1.2 && high - low > D * 3 && q.a[1 - k] > low - D * 1.5 && q.a[1 - k] < high + D * 1.5;
+  });
+  const between = [0, 1].map((k) => new Set(walls.flatMap((q) => q.openings.filter((o) => [-1, 1].every((side) => corner(q, k, q.a[k] + Math.sign(q.b[k] - q.a[k]) * (o.at + (side * o.w) / 2)))))));
+  for (const k of [0, 1]) {
+    const [from, to, low, high] = [box[k], box[k + 2], Math.max(0, Math.round(box[1 - k] - D)), Math.min(k ? w : h, Math.round(box[3 - k] + D))];
+    let [run, clean] = [0, 0];
+    for (let v = Math.round(from + (to - from) * 0.25); v < to - (to - from) * 0.25; v++) {
+      let ink = 0;
+      for (let i = low; i < high; i++) if (d[k ? v * w + i : i * w + v] > 1) ink++;
+      // Lines that run on between two plans look like a window, but never at the front and the back at once
+      const met = walls.reduce((n, q) => {
+        const [a, b] = [Math.min(q.a[k], q.b[k]), Math.max(q.a[k], q.b[k])];
+        if (v < a - q.t / 2 || v > b + q.t / 2) return n;
+        const there = b - a < D ? undefined : q.openings.find((o) => Math.abs(o.at - Math.abs(v - q.a[k])) < o.w / 2);
+        return n + (!there ? 1 : there.kind === "window" ? 0.5 : between[k].has(there) ? 0 : 1);
+      }, 0);
+      run = met >= 1 || ink > D * 0.75 ? 0 : run + 1;
+      // Sizes are often written in the gap between two plans, so a narrow strip will do if there is nothing in it at all
+      clean = met >= 1 || ink > D * 0.12 ? 0 : clean + 1;
+      const wide = run > D * 0.7 ? run : clean > Math.max(3, D * 0.14) ? clean : 0;
+      if (!wide) continue;
+      // Floors of one house are about the same size, so the join is wide and near the middle
+      const at = v - wide / 2;
+      const strip = { at, level: k === 1, worth: Math.min(wide, D * 3) * (1.1 - Math.abs((at - from) / (to - from) - 0.5) * 3) };
+      const same = strips.findIndex((s) => s.level === strip.level && Math.abs(s.at - at) < D * 2);
+      if (same < 0) strips.push(strip); else if (strips[same].worth < strip.worth) strips[same] = strip;
+    }
+  }
+  return strips.sort((a, b) => b.worth - a.worth).slice(0, 3).map(({ at, level }) => ({ at, level }));
+};
+
+/** Half the size, keeping thin lines dark enough to see */
+const halved = ({ w, h, d }: Grey): Grey => {
+  const [m, n] = [w >> 1, h >> 1];
+  const out = new Uint8Array(m * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < m; x++) {
+    const i = y * 2 * w + x * 2;
+    const four = [d[i], d[i + 1], d[i + w], d[i + w + 1]];
+    out[y * m + x] = (Math.min(...four) * 4 + four[0] + four[1] + four[2] + four[3]) / 8;
+  }
+  return { w: m, h: n, d: out };
+};
+
+/** The separate drawings on a sheet, largest first, without its photos. Any of them could be a floor plan. */
+export const drawingsOn = (picture: Grey) => {
+  const k = Math.max(picture.w, picture.h) > 1800 ? 2 : 1;
+  const before = k > 1 ? halved(picture) : picture;
+  const sheet = withoutPhotos(before);
+  const room = Math.round(Math.max(sheet.w, sheet.h) * 0.008);
+  return islandsOf(inkOf(sheet)).map(([x0, y0, x1, y1]) => {
+    let [x, y, r, b] = [Math.max(0, x0 - room), Math.max(0, y0 - room), Math.min(sheet.w, x1 + room), Math.min(sheet.h, y1 + room)];
+    // The room around a drawing mustn't reach back into a photo: its edge would look like a long wall
+    const photo = (from: number, step: number, long: number) => { let n = 0; for (let i = 0; i < long; i++) if (before.d[from + i * step] < sheet.d[from + i * step] * 0.93) n++; return n > long * 0.15; };
+    const under = photo(y * sheet.w + x, 1, r - x); // right below a photo
+    while (y < y0 && photo(y * sheet.w + x, 1, r - x)) y++;
+    while (b > y1 && photo((b - 1) * sheet.w + x, 1, r - x)) b--;
+    while (x < x0 && photo(y * sheet.w + x, sheet.w, b - y)) x++;
+    while (r > x1 && photo(y * sheet.w + r - 1, sheet.w, b - y)) r--;
+    return { x: x * k, y: y * k, w: (r - x) * k, h: (b - y) * k, under };
+  });
 };
 
 /** The part of the picture the building takes up, with a little room around it */

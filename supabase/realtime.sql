@@ -1,5 +1,5 @@
 -- Live updates: tells people's open pages that something of theirs has changed, so they reload it at once.
--- Run last, after schema.sql, sales-and-accounts.sql and commission.sql. Safe to run again.
+-- Run last, after schema.sql, sales-and-accounts.sql, commission.sql and invitations.sql. Safe to run again.
 --
 -- A message says only "changed". It never carries names or amounts. The page then asks for its data
 -- in the usual way, so the usual rules decide what each person may see.
@@ -29,6 +29,7 @@ create or replace function private.announce() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   r jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+  homes text[];
   emails text[];
   topics text[];
 begin
@@ -42,14 +43,16 @@ begin
       when 'sales' then array(select p.email from public.purchases p where p.sale_id = r->>'id')
       else '{}' end;
   else
-    -- Rented homes: the manager who owns the row, and the tenant it concerns
-    topics := array['user:' || (r->>'owner')];
-    emails := case tg_table_name
-      when 'leases' then array[r->>'email']
-      when 'payments' then array(select l.email from public.leases l where l.id = r->>'lease_id')
-      when 'messages' then array(select l.email from public.leases l where l.id = r->>'lease_id')
-      when 'tickets' then array(select l.email from public.leases l where l.unit_id = r->>'unit_id' and private.lease_end(l.terms) >= current_date)
+    -- Rented homes: the owner of the row, and the tenant it concerns once they have joined
+    homes := case tg_table_name
+      -- Both, so that someone who is shut out is told as well
+      when 'leases' then array[r->>'tenant_id', case when tg_op = 'UPDATE' then to_jsonb(old)->>'tenant_id' end]
+      when 'payments' then array(select l.tenant_id::text from public.leases l where l.id = r->>'lease_id')
+      when 'messages' then array(select l.tenant_id::text from public.leases l where l.id = r->>'lease_id')
+      when 'tickets' then array(select l.tenant_id::text from public.leases l where l.unit_id = r->>'unit_id' and private.lease_end(l.terms) >= current_date)
       else '{}' end;
+    topics := array(select 'user:' || h from unnest(homes || (r->>'owner')) h where h is not null);
+    emails := '{}';
   end if;
   perform private.tell(topics || array(select unnest(private.topics_of(e)) from unnest(emails) e));
   return null;
@@ -58,7 +61,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'units', 'leases', 'payments', 'tickets', 'applications', 'messages'] loop
+  foreach t in array array['sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'units', 'leases', 'invites', 'payments', 'tickets', 'applications', 'messages'] loop
     execute format('drop trigger if exists announce on public.%I', t);
     execute format('create trigger announce after insert or update or delete on public.%I for each row execute function private.announce()', t);
   end loop;

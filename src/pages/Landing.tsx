@@ -17,8 +17,8 @@ const STEPS = [
   [Box, "Look around in 3D", "Open any home and walk through every room from your phone or computer."],
   [Ruler, "Check that your furniture fits", "Place full-size pieces, try finishes and measure between any two points."],
   [FileText, "Apply online", "Send one short form. A person reads it and makes the decision."],
-  [KeyRound, "Sign and move in", "Your manager tracks each step, from background check to keys."],
-  [MessageCircle, "Get help while you live there", "Report repairs with a photo, see your rent and message your manager."],
+  [KeyRound, "Sign and move in", "The property owner tracks each step, from background check to keys. Then they send you a link to your home here."],
+  [MessageCircle, "Get help while you live there", "Report repairs with a photo, see your rent and write to the property owner."],
 ] as const;
 
 const SERVICES = [
@@ -61,7 +61,7 @@ const Landing = () => {
           {SERVICES.map(([Icon, name, text, to, action]) => (
             <li key={to} className="flex gap-5 border-t border-foreground/40 py-6">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground"><Icon className="h-5 w-5" aria-hidden /></span>
-              <div><h3 className="text-xl font-semibold">{name}</h3><p className="mt-1 max-w-[46ch] text-muted-foreground">{text}</p><Link to={to} className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">{to === "/account" && !live ? "See an example account" : to === "/account" && user ? "Go to my account" : action}<ArrowRight className="h-4 w-4" aria-hidden /></Link></div>
+              <div><h3 className="text-xl font-semibold">{name}</h3><p className="mt-1 max-w-[46ch] text-muted-foreground">{text}</p><Link to={to} className="mt-1 inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">{to === "/account" && !live ? "See an example account" : to === "/account" && user ? "Go to my account" : action}<ArrowRight className="h-4 w-4" aria-hidden /></Link></div>
             </li>
           ))}
         </ul>
@@ -69,9 +69,13 @@ const Landing = () => {
 
       <section className="wrap grid gap-10 py-16 lg:grid-cols-2 lg:gap-20" aria-labelledby="about">
         <div>
-          <h2 id="about" className={title}>For renters and managers</h2>
-          <p className="mt-5 max-w-[56ch] leading-relaxed">Renters can look around properly before they visit. Property managers get leases, applications, repairs, rent and messages together, instead of spread over spreadsheets and email.</p>
-          <Button asChild variant="outline" className="mt-6 h-11 px-6"><Link to={live ? "/login" : "/overview"}>{live ? "Manage your properties" : "Try the manager demo"}</Link></Button>
+          <h2 id="about" className={title}>One side for owners, one for tenants</h2>
+          <h3 className="mt-6 text-xl font-semibold">Property owners</h3>
+          <p className="mt-1 max-w-[56ch] leading-relaxed">Keep leases, applicants, repairs, rent and messages together. Every home gets its own code, so you find the right one however many you have.</p>
+          <Button asChild className="mt-4 h-11 px-6"><Link to={live ? "/login?side=owner" : "/overview"}>{live ? "Manage your properties" : "Try the owner's side"}</Link></Button>
+          <h3 className="mt-8 text-xl font-semibold">Tenants</h3>
+          <p className="mt-1 max-w-[56ch] leading-relaxed">Your property owner sends you an invitation link. Open it to see your rent, report repairs and write to them. You see your own home only.</p>
+          <Button asChild variant="outline" className="mt-4 h-11 px-6"><Link to={live ? "/login?side=tenant" : "/tenant"}>{live ? "Sign in as a tenant" : "Try the tenant's side"}</Link></Button>
         </div>
         <dl className="grid grid-cols-2 gap-x-8 gap-y-10 self-center">
           {facts.map(([value, label]) => <div key={label} className="flex flex-col-reverse"><dt className="text-muted-foreground">{label}</dt><dd className="font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-tight">{value}</dd></div>)}
@@ -129,7 +133,7 @@ const Landing = () => {
       <section className="wrap py-10" aria-labelledby="news">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 id="news" className={title}>Property news</h2>
-          <Link to="/news" className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">All news and videos<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <Link to="/news" className="inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">All news and videos<ArrowRight className="h-4 w-4" aria-hidden /></Link>
         </div>
         <ul className="mt-8 grid gap-x-8 gap-y-10 lg:grid-cols-3">{posts.filter((p) => p.kind === "news").slice(0, 3).map((p) => <li key={p.id}><PostCard post={p} /></li>)}</ul>
       </section>

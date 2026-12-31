@@ -107,24 +107,41 @@ const collect = (scene: THREE.Scene) => {
   return { skins, corners, skinOf, casts, count };
 };
 
-/** Visits every point inside a triangle, with the shares of its three corners */
-const fill = (w: number, h: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, visit: (i: number, a: number, b: number, c: number) => void) => {
+/**
+ * Goes through a triangle row by row. Tells each row's first point, how many points it has, and the shares of the first two corners there,
+ * with how much those change from point to point. Only visiting what lies inside matters: most triangles are long and thin, or tiny.
+ */
+type Row = (i: number, n: number, a: number, da: number, b: number, db: number) => void;
+const fill = (w: number, h: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, visit: Row) => {
   const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   if (Math.abs(area) < 1e-9) return;
-  const [x0, x1] = [Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)), Math.min(w - 1, Math.floor(Math.max(ax, bx, cx) - 0.5))];
-  const [y0, y1] = [Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)), Math.min(h - 1, Math.floor(Math.max(ay, by, cy) - 0.5))];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const [px, py] = [x + 0.5, y + 0.5];
+  const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5));
+  const x1 = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx) - 0.5));
+  const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5));
+  const y1 = Math.min(h - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
+  if (x0 > x1) return;
+  const [da, db] = [(by - cy) / area, (cy - ay) / area];
+  const dc = -da - db;
+  const px = x0 + 0.5;
+  for (let y = y0; y <= y1; y++) {
+    const py = y + 0.5;
     const a = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
     const b = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
     const c = 1 - a - b;
-    if (a >= 0 && b >= 0 && c >= 0) visit(y * w + x, a, b, c);
+    // Where along the row all three shares are above nothing
+    let [low, high] = [0, x1 - x0];
+    if (da > 0) low = Math.max(low, -a / da); else if (da < 0) high = Math.min(high, -a / da); else if (a < 0) continue;
+    if (db > 0) low = Math.max(low, -b / db); else if (db < 0) high = Math.min(high, -b / db); else if (b < 0) continue;
+    if (dc > 0) low = Math.max(low, -c / dc); else if (dc < 0) high = Math.min(high, -c / dc); else if (c < 0) continue;
+    const first = Math.ceil(low - 1e-6);
+    const n = Math.floor(high + 1e-6) - first + 1;
+    if (n > 0) visit(y * w + x0 + first, n, a + first * da, da, b + first * db, db);
   }
 };
 
-const MAP = 1024;
-
-export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, w: number, h: number, { sun, sky, reach, shade, onGround }: Lamp) => {
+/** `rough` is for while the house is moving: its shadows are coarser */
+export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, w: number, h: number, { sun, sky, reach, shade, onGround }: Lamp, rough = false) => {
+  const MAP = rough ? 512 : 1024;
   scene.updateMatrixWorld();
   const { skins, corners: C, skinOf, casts, count } = collect(scene);
 
@@ -143,26 +160,34 @@ export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.Perspectiv
     const [p, q, r] = [t * 3 * CORNER, (t * 3 + 1) * CORNER, (t * 3 + 2) * CORNER];
     const [d0, d1, d2] = [sz(C[p], C[p + 1], C[p + 2]), sz(C[q], C[q + 1], C[q + 2]), sz(C[r], C[r + 1], C[r + 2])];
     const cut = skins[skinOf[t]].cut?.levels[0];
-    fill(MAP, MAP, sx(C[p], C[p + 1], C[p + 2]), sy(C[p], C[p + 1], C[p + 2]), sx(C[q], C[q + 1], C[q + 2]), sy(C[q], C[q + 1], C[q + 2]), sx(C[r], C[r + 1], C[r + 2]), sy(C[r], C[r + 1], C[r + 2]), (i, a, b, c) => {
-      const d = a * d0 + b * d1 + c * d2;
-      if (d <= near[i]) return;
-      if (cut) {
-        const [u, v] = [a * C[p + 6] + b * C[q + 6] + c * C[r + 6], a * C[p + 7] + b * C[q + 7] + c * C[r + 7]];
-        if (cut[(Math.min(255, (v * 256) | 0) * 256 + Math.min(255, (u * 256) | 0)) * 4 + 1] < 0.4) return;
+    fill(MAP, MAP, sx(C[p], C[p + 1], C[p + 2]), sy(C[p], C[p + 1], C[p + 2]), sx(C[q], C[q + 1], C[q + 2]), sy(C[q], C[q + 1], C[q + 2]), sx(C[r], C[r + 1], C[r + 2]), sy(C[r], C[r + 1], C[r + 2]), (i, n, a, da, b, db) => {
+      for (const end = i + n; i < end; i++, a += da, b += db) {
+        const c = 1 - a - b;
+        const d = a * d0 + b * d1 + c * d2;
+        if (d <= near[i]) continue;
+        if (cut) {
+          const u = a * C[p + 6] + b * C[q + 6] + c * C[r + 6];
+          const v = a * C[p + 7] + b * C[q + 7] + c * C[r + 7];
+          if (cut[(Math.min(255, (v * 256) | 0) * 256 + Math.min(255, (u * 256) | 0)) * 4 + 1] < 0.4) continue;
+        }
+        near[i] = d;
       }
-      near[i] = d;
     });
   }
-  const blur = Math.max(1, sun.shadow.radius / 2.5);
+  const blur = Math.max(1, (sun.shadow.radius / 2.5) * (MAP / 1024));
+  const [ring, spots] = rough ? [1, 9] : [2, 25];
   /** How much sun reaches a place, from 0 to 1. Asking around the spot softens the edge. */
   const sunAt = (x: number, y: number, z: number) => {
-    const [px, py, d] = [sx(x, y, z), sy(x, y, z), sz(x, y, z) + 0.22];
+    const px = sx(x, y, z);
+    const py = sy(x, y, z);
+    const d = sz(x, y, z) + (rough ? 0.4 : 0.22);
     let open = 0;
-    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
-      const [mx, my] = [(px + i * blur) | 0, (py + j * blur) | 0];
+    for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i++) {
+      const mx = (px + i * blur) | 0;
+      const my = (py + j * blur) | 0;
       if (mx < 0 || my < 0 || mx >= MAP || my >= MAP || near[my * MAP + mx] <= d) open++;
     }
-    return open / 25;
+    return open / spots;
   };
 
   /* The camera's view: which triangle is nearest at each point */
@@ -177,10 +202,7 @@ export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.Perspectiv
     S[i * 3 + 1] = (0.5 - (M[1] * x + M[5] * y + M[9] * z + M[13]) * far * 0.5) * h;
     S[i * 3 + 2] = far;
   }
-  const cover = (t: number, visit: (i: number, a: number, b: number, c: number, far: number) => void) => {
-    const s = t * 9;
-    fill(w, h, S[s], S[s + 1], S[s + 3], S[s + 4], S[s + 6], S[s + 7], (i, a, b, c) => visit(i, a, b, c, a * S[s + 2] + b * S[s + 5] + c * S[s + 8]));
-  };
+  const cover = (t: number, visit: Row) => fill(w, h, S[t * 9], S[t * 9 + 1], S[t * 9 + 3], S[t * 9 + 4], S[t * 9 + 6], S[t * 9 + 7], visit);
   /** Shares of the corners as seen in space, not on the flat picture */
   const at = new Float32Array(CORNER);
   const blend = (t: number, a: number, b: number, c: number, far: number) => {
@@ -194,13 +216,18 @@ export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.Perspectiv
     const k = skins[skinOf[t]];
     if (k.clear) { glass.push(t); continue; }
     const cut = k.cut?.levels[1];
-    cover(t, (i, a, b, c, far) => {
-      if (far <= depth[i]) return;
-      if (cut) {
-        blend(t, a, b, c, far);
-        if (cut[(Math.min(127, (at[7] * 128) | 0) * 128 + Math.min(127, (at[6] * 128) | 0)) * 4 + 1] < 0.4) return;
+    const [fa, fb, fc] = [S[t * 9 + 2], S[t * 9 + 5], S[t * 9 + 8]];
+    cover(t, (i, n, a, da, b, db) => {
+      for (const end = i + n; i < end; i++, a += da, b += db) {
+        const c = 1 - a - b;
+        const far = a * fa + b * fb + c * fc;
+        if (far <= depth[i]) continue;
+        if (cut) {
+          blend(t, a, b, c, far);
+          if (cut[(Math.min(127, (at[7] * 128) | 0) * 128 + Math.min(127, (at[6] * 128) | 0)) * 4 + 1] < 0.4) continue;
+        }
+        depth[i] = far; owner[i] = t; shares[i * 2] = a; shares[i * 2 + 1] = b;
       }
-      depth[i] = far; owner[i] = t; shares[i * 2] = a; shares[i * 2 + 1] = b;
     });
   }
 
@@ -275,14 +302,19 @@ export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.Perspectiv
   }
   for (const t of glass) {
     const k = skins[skinOf[t]];
-    cover(t, (i, a, b, c, far) => {
-      if (far <= depth[i]) return;
-      blend(t, a, b, c, far);
-      light(k, far);
-      const o = out[3];
-      const keep = k.add ? 1 : 1 - o;
-      for (let n = 0; n < 3; n++) picture[i * 4 + n] = picture[i * 4 + n] * keep + out[n] * o;
-      if (!k.add) picture[i * 4 + 3] += (1 - picture[i * 4 + 3]) * o;
+    const [fa, fb, fc] = [S[t * 9 + 2], S[t * 9 + 5], S[t * 9 + 8]];
+    cover(t, (i, count, a, da, b, db) => {
+      for (const end = i + count; i < end; i++, a += da, b += db) {
+        const c = 1 - a - b;
+        const far = a * fa + b * fb + c * fc;
+        if (far <= depth[i]) continue;
+        blend(t, a, b, c, far);
+        light(k, far);
+        const o = out[3];
+        const keep = k.add ? 1 : 1 - o;
+        for (let n = 0; n < 3; n++) picture[i * 4 + n] = picture[i * 4 + n] * keep + out[n] * o;
+        if (!k.add) picture[i * 4 + 3] += (1 - picture[i * 4 + 3]) * o;
+      }
     });
   }
 

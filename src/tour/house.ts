@@ -15,6 +15,8 @@ const YARD = 17;
 
 export const WALL_FINISH = {
   render: () => scanned("render", { color: "#f4f1ea", roughness: 0.95, relief: 0.8 }),
+  sand: () => scanned("render", { color: "#dccdb6", roughness: 0.95, relief: 0.8 }),
+  grey: () => scanned("render", { color: "#959ca2", roughness: 0.92, relief: 0.7 }),
   brick: () => scanned("brick", { until: "#8f4a38", color: "#ffd9cc", roughness: 1 }),
   timber: () => scanned("timber", { until: "#a86a35", color: "#f2dcc4", roughness: 0.85 }),
   stone: () => scanned("stone", { until: "#a9adad", color: "#f4f6f8", roughness: 1 }),
@@ -427,7 +429,7 @@ export const easel = (canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THR
       // While someone is turning or changing it, a rough picture keeps up. A sharp one follows when they stop.
       const rough = performance.now() - lastDrawn < 350;
       const detail = Math.min(1, Math.sqrt((rough ? 90_000 : 650_000) / (width * height))); // points the processor can manage in time
-      const made = byHand(scene, camera, Math.round(width * detail), Math.round(height * detail), lamp());
+      const made = byHand(scene, camera, Math.round(width * detail), Math.round(height * detail), lamp(), rough);
       c.clearRect(0, 0, width, height);
       c.drawImage(made, 0, 0, width, height);
       clearTimeout(sharpen);

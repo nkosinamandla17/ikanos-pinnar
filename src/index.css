@@ -132,8 +132,9 @@
       --dock: 7.25rem;
     }
 
+    /* The sides are for phones with a notch, held sideways */
     .shell {
-      padding-bottom: calc(var(--tabs) + var(--dock));
+      padding: 0 env(safe-area-inset-right) calc(var(--tabs) + var(--dock)) env(safe-area-inset-left);
     }
 
     .tabs {
@@ -176,13 +177,18 @@
       @apply flex-1;
     }
 
+    /* A sheet without buttons of its own still closes from the bottom */
+    .sheet:has(.actions:not(.only-close)) .only-close {
+      display: none;
+    }
+
     /* Messages, with their Undo buttons, sit just above the actions */
     [data-sonner-toaster][data-y-position="bottom"] {
       bottom: calc(var(--tabs) + var(--dock) + 0.5rem) !important;
     }
 
     [data-sonner-toast] [data-button] {
-      min-height: 2.75rem;
+      min-height: 3rem;
       padding-inline: 1rem;
     }
 
@@ -211,6 +217,37 @@
     }
   }
 
+  /*
+   * Search on an owner's pages, at the bottom on a phone. A page with an action of its own keeps only the round button,
+   * and the action beside it. Too short for this, a phone on its side has search at the top, which is close there.
+   */
+  .finder {
+    display: none;
+  }
+
+  @media (max-width: 767px) and (min-height: 501px) {
+    body:has(.finder) {
+      --dock: 4.25rem;
+    }
+
+    .finder {
+      @apply fixed inset-x-0 z-30 flex items-center gap-2 border-t border-border bg-background px-4 py-2;
+      bottom: var(--tabs);
+    }
+
+    .shell:has(.dock) .finder {
+      @apply right-auto z-[31] pr-0;
+    }
+
+    .shell:has(.dock) .finder .alone {
+      display: none;
+    }
+
+    .shell:has(.finder) .dock {
+      padding-left: 4.5rem;
+    }
+  }
+
   /* While the on-screen keyboard is up, the space goes to what's being typed */
   @media (max-width: 1023px) and (pointer: coarse) {
     body:has(textarea:focus, input:focus:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])) {
@@ -218,7 +255,7 @@
       --dock: 0rem;
     }
 
-    body:has(textarea:focus, input:focus:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])) :is(.tabs, .dock) {
+    body:has(textarea:focus, input:focus:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])) :is(.tabs, .dock, .finder) {
       display: none;
     }
   }

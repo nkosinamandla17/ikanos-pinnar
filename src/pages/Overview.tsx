@@ -3,19 +3,20 @@ import { Link } from "react-router-dom";
 import { CalendarClock, ChartLine, Gauge, HandCoins, Handshake, House, Landmark, MessageSquare, Percent, Plus, Receipt, Tag as Offer, UserRoundPlus, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Amount, CardIcon, DotCard, LeftOver, dotScale } from "@/components/MoneyCards";
+import Code from "@/components/Code";
 import { PageHead, Row, Rows, Section, TONES, Tag, type Tone } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { addMonths, daysBetween, monthOf, showDate, showMonth, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
 import { byMonth, isOverdue, leaseFor, leaseStart, recurring, renewalOutlook } from "@/lib/property";
-import { KINDS, nameOfHome, nameOfTenant, nextRent, todoOf, type Job, type JobKind } from "@/lib/todo";
+import { KINDS, codeOfHome, nameOfHome, nameOfTenant, nextRent, todoOf, type Job, type JobKind } from "@/lib/todo";
 
 const ICONS: Record<Job["icon"], LucideIcon> = { rent: Wallet, repair: Wrench, message: MessageSquare, account: Landmark, pay: HandCoins, meter: Gauge, offer: Offer, applicant: UserRoundPlus, company: Handshake, lease: CalendarClock, commission: Percent };
 const FIRST = 5;
 
 const card = "flex flex-col rounded-3xl bg-card p-5";
-const pill = "flex min-h-11 items-center justify-center rounded-full px-3 text-center font-semibold leading-tight";
-const small = "mt-auto flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-input px-2 text-sm font-semibold hover:bg-secondary hover:text-secondary-foreground";
+const pill = "flex min-h-12 items-center justify-center rounded-full px-3 text-center font-semibold leading-tight";
+const small = "mt-auto flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-input px-2 text-sm font-semibold hover:bg-secondary hover:text-secondary-foreground";
 
 const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const sum = (items: { amount: number }[]) => items.reduce((s, p) => s + p.amount, 0);
@@ -32,9 +33,9 @@ const Jobs = ({ jobs, className }: { jobs: Job[]; className: string }) => {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h2 className="font-display text-2xl leading-none">Start here</h2>
         {kinds.length > 1 && (
-          <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label="Show" className="flex flex-wrap gap-2 lg:gap-1.5">
             {([["all", "All", jobs.length], ...kinds] as const).map(([k, label, count]) => (
-              <button key={k} type="button" aria-pressed={chosen === k} onClick={() => { setKind(k); setAll(false); }} className="flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3.5 text-[15px] font-medium hover:border-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground lg:min-h-9">{label}<span className="text-sm tabular-nums opacity-80">{count}</span></button>
+              <button key={k} type="button" aria-pressed={chosen === k} onClick={() => { setKind(k); setAll(false); }} className="flex min-h-12 items-center gap-1.5 rounded-full border border-border px-3 text-[15px] lg:px-3.5 font-medium hover:border-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground lg:min-h-9">{label}<span className="text-sm tabular-nums opacity-80">{count}</span></button>
             ))}
           </div>
         )}
@@ -47,7 +48,7 @@ const Jobs = ({ jobs, className }: { jobs: Job[]; className: string }) => {
               <Link to={j.to} state={{ find: j.find }} className="group grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2.5 py-3.5 sm:grid-cols-[2.75rem_minmax(0,1fr)_auto] sm:items-center">
                 <span className={`grid h-11 w-11 place-items-center rounded-full ${TONES[j.tone]}`}><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
                 <span><span className="block text-lg font-semibold leading-snug">{j.text}</span><span className="block text-muted-foreground">{j.note}</span></span>
-                <span className="col-start-2 flex min-h-11 items-center justify-self-start rounded-full border border-input px-4 font-semibold group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground sm:col-start-3">{j.act}</span>
+                <span className="col-start-2 flex min-h-12 items-center lg:min-h-11 justify-self-start rounded-full border border-input px-4 font-semibold group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground sm:col-start-3">{j.act}</span>
               </Link>
             </li>
           );
@@ -97,10 +98,12 @@ const Overview = () => {
     return { unit, tags: tags.length ? tags : [["good", "All fine"]] as [Tone, string][], who: !lease ? (unit.listed ? "Advertised for rent" : "Not advertised") : leaseStart(lease) > day ? `${lease.tenant} moves in ${showDate(leaseStart(lease))}` : lease.tenant, weight: owes ? 0 : !lease ? 1 : broken ? 2 : 3 };
   }).sort((a, b) => a.weight - b.weight);
 
-  const tips: { text: string; note: string; act: string; to: string; find?: string }[] = [
+  const outside = leases.filter((l) => !l.joined);
+  const tips: { text: string; note: string; act: string; to: string; find?: string; invite?: string }[] = [
+    ...(outside.length ? [{ text: `${list([...outside.slice(0, 2).map((l) => l.tenant), ...(outside.length > 2 ? [`${outside.length - 2} more`] : [])])} ${outside.length === 1 ? "hasn't" : "haven't"} joined yet`, note: "Send them their invitation link. Then they can see their rent, report repairs and write to you here.", act: "Invite", to: "/units", find: codeOfHome(data, outside[0].unitId), invite: outside.length === 1 ? outside[0].id : undefined }] : []),
     ...leases.map((l) => ({ l, ...renewalOutlook(data, l) })).filter((o) => o.score < 45).slice(0, 3).map(({ l, reasons }) => ({ text: `${l.tenant} may leave ${nameOfHome(data, l.unitId)}`, note: `${list(reasons).replace(/^./, (c) => c.toUpperCase())}. This is only a guess.`, act: "Write to them", to: "/messages", find: l.tenant })),
     ...recurring(data).slice(0, 2).map((r) => ({ text: `${nameOfHome(data, r.unitId)} keeps needing ${r.category} repairs`, note: `${r.count} in a year, for ${money(r.cost)} so far. One full check may cost less.`, act: "See repairs", to: "/maintenance" })),
-    ...empty.filter((h) => !h.unit.listed).slice(0, 2).map(({ unit }) => ({ text: `${unit.name} is empty and nobody can see it`, note: "Advertise it on the home page to find a tenant.", act: "Advertise it", to: "/units", find: unit.name })),
+    ...empty.filter((h) => !h.unit.listed).slice(0, 2).map(({ unit }) => ({ text: `${unit.name} is empty and nobody can see it`, note: "Advertise it on the home page to find a tenant.", act: "Advertise it", to: "/units", find: unit.code })),
   ];
 
   return (
@@ -127,7 +130,7 @@ const Overview = () => {
             </div>
             <div className="flex items-end justify-between gap-3 px-4 pb-2 pt-3">
               <p><span className="block text-sm text-muted-foreground">Still to pay</span><Amount value={asked - came} className="text-2xl" /></p>
-              <Link to="/payments" className="flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline"><span className="h-3 w-3 rounded-full bg-flame" aria-hidden />See who has paid</Link>
+              <Link to="/payments" className="flex min-h-12 items-center gap-2 font-semibold underline-offset-4 hover:underline"><span className="h-3 w-3 rounded-full bg-flame" aria-hidden />See who has paid</Link>
             </div>
           </section>
           <DotCard title="Rent that came in" icon={Wallet} months={months} of="collected" scale={scale} className="col-span-full sm:col-span-3" />
@@ -172,8 +175,8 @@ const Overview = () => {
             <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {states.slice(0, 12).map(({ unit, tags, who }) => (
                 <li key={unit.id}>
-                  <Link to="/units" state={{ find: unit.name }} className="flex h-full items-center justify-between gap-3 rounded-3xl bg-card p-5 hover:outline hover:outline-2 hover:outline-foreground sm:flex-col sm:items-start">
-                    <span><span className="block text-lg font-semibold leading-tight">{unit.name}</span><span className="block text-muted-foreground">{who}</span></span>
+                  <Link to="/units" state={{ find: unit.code }} className="flex h-full items-center justify-between gap-3 rounded-3xl bg-card p-5 hover:outline hover:outline-2 hover:outline-foreground sm:flex-col sm:items-start">
+                    <span><span className="block text-lg font-semibold leading-tight">{unit.name}</span><span className="block text-muted-foreground">{who}</span><span className="mt-1.5 block"><Code>{unit.code}</Code></span></span>
                     <span className="flex flex-wrap gap-1.5 max-sm:shrink-0 max-sm:flex-col max-sm:items-end">{tags.map(([tone, word]) => <Tag key={word} tone={tone}>{word}</Tag>)}</span>
                   </Link>
                 </li>
@@ -189,7 +192,7 @@ const Overview = () => {
               {tips.map((t) => (
                 <Row key={t.text} className="sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div><p className="text-lg font-semibold leading-snug">{t.text}</p><p className="text-muted-foreground">{t.note}</p></div>
-                  <Button asChild variant="outline" className="h-11 justify-self-start bg-card px-5"><Link to={t.to} state={{ find: t.find }}>{t.act}</Link></Button>
+                  <Button asChild variant="outline" className="h-11 justify-self-start bg-card px-5"><Link to={t.to} state={{ find: t.find, invite: t.invite }}>{t.act}</Link></Button>
                 </Row>
               ))}
             </Rows>

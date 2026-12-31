@@ -3,6 +3,7 @@ import { Bookmark, ExternalLink, Mail, Phone, Search, Send } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Choice from "@/components/Choice";
+import Filters from "@/components/Filters";
 import ServiceRequest from "@/components/ServiceRequest";
 import { Tag } from "@/components/kit";
 import { PROVIDERS, PROVIDERS_CHECKED, type Provider, type ProviderKind } from "@/data/providers";
@@ -80,16 +81,16 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
         <p className="mt-3 max-w-[68ch] text-muted-foreground">
           Before you pay anyone, check that a builder is a member of the <a className={link} href="https://www.cifoz.co.zw" target="_blank" rel="noreferrer">Construction Industry Federation</a>, and that an estate agent is registered with the <a className={link} href="https://www.eac.co.zw" target="_blank" rel="noreferrer">Estate Agents Council</a>. Check a lawyer in the <a className={link} href="https://lawsociety.org.zw/directory/" target="_blank" rel="noreferrer">Law Society directory</a>.
         </p>
-        <div className="mt-8 grid items-end gap-4 lg:grid-cols-[minmax(0,1fr)_34rem]">
+        <Filters className="mt-8 grid grid-cols-[minmax(0,1fr)_34rem] items-end gap-4" label="Search and filter" set={Number(filter !== "all") + Number(!!query.trim())} result={`${shown.length} ${shown.length === 1 ? "company" : "companies"}`} onClear={() => { setQuery(""); setFilter("all"); }}>{(id) => <>
           <div>
-            <label htmlFor="directory-search" className="mb-1.5 block text-sm font-semibold">Search by name, town or product</label>
+            <label htmlFor={`${id}directory-search`} className="mb-1.5 block text-sm font-semibold">Search by name, town or product</label>
             <div className="relative">
               <Search className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input id="directory-search" type="search" className="h-12 pl-11 text-base" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <Input id={`${id}directory-search`} type="search" className="h-12 pl-11 text-base" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
-          <Choice legend="Show" name="directory-filter" value={filter} onChange={(next) => setFilter(next)} options={[{ value: "all", label: "All" }, { value: "builder", label: "Builders" }, { value: "supplier", label: "Suppliers" }, { value: "agent", label: "Agents" }, { value: "lawyer", label: "Lawyers" }, { value: "saved", label: `Saved (${saved.length})` }]} />
-        </div>
+          <Choice legend="Show" name={`${id}directory-filter`} value={filter} onChange={(next) => setFilter(next)} options={[{ value: "all", label: "All" }, { value: "builder", label: "Builders" }, { value: "supplier", label: "Suppliers" }, { value: "agent", label: "Agents" }, { value: "lawyer", label: "Lawyers" }, { value: "saved", label: `Saved (${saved.length})` }]} />
+        </>}</Filters>
 
         {Title === "h1" && <h2 className="sr-only">Listings</h2>}
         <ul className="mt-8 border-t-2 border-secondary" aria-live="polite">

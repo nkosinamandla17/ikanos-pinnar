@@ -3,7 +3,7 @@ import { showLength, toFeet, toMetres } from "@/lib/units";
 
 export type PropertyType = "house" | "apartment";
 export type Quality = "basic" | "premium" | "luxury";
-export type Wall = "render" | "brick" | "timber" | "stone" | "charcoal";
+export type Wall = "render" | "sand" | "grey" | "charcoal" | "brick" | "timber" | "stone";
 
 export interface Plan extends RoofChoice {
   type: PropertyType;
@@ -50,10 +50,12 @@ export const STAGES = [
 
 export const WALLS: Record<Wall, { label: string; color: string }> = {
   render: { label: "White render", color: "#fbf8f2" },
+  sand: { label: "Sand render", color: "#dccdb6" },
+  grey: { label: "Grey render", color: "#959ca2" },
+  charcoal: { label: "Charcoal render", color: "#34373b" },
   brick: { label: "Red brick", color: "#b9573c" },
   timber: { label: "Timber", color: "#c6955c" },
   stone: { label: "Grey stone", color: "#a9adad" },
-  charcoal: { label: "Charcoal render", color: "#34373b" },
 };
 
 export const DEFAULT_PLAN: Plan = {

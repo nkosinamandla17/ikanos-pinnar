@@ -65,7 +65,7 @@ const addGlass = (to: RoofPart, points: P3[], out: P3) => to.glass.push(upright(
 /* ---------- Buildings made of several rectangles ---------- */
 
 /** The same ground covered by rectangles that don't overlap, and the line around it */
-const ground = (areas: Area[]) => {
+export const ground = (areas: Area[]) => {
   const sorted = (list: number[]) => [...list].sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > 0.01);
   const [xs, zs] = [sorted(areas.flatMap((a) => [a[0], a[2]])), sorted(areas.flatMap((a) => [a[1], a[3]]))];
   const full = (i: number, j: number) => {

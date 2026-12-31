@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import Choice from "@/components/Choice";
+import Filters from "@/components/Filters";
 import { Field, PageHead, Tag } from "@/components/kit";
 import { VerifiedTag } from "@/components/Verified";
 import { usePortfolio } from "@/hooks/use-portfolio";
@@ -23,6 +24,7 @@ const Buy = () => {
     (kind === "all" || s.kind === kind) && (!most || s.price <= Number(most)) && (!only || verification(s).verified) &&
     words.every((w) => `${s.name} ${s.address}`.toLowerCase().includes(w)));
   const clear = () => setParams({}, { replace: true });
+  const count = `${shown.length} ${shown.length === 1 ? "property" : "properties"}`;
 
   return (
     <>
@@ -30,13 +32,13 @@ const Buy = () => {
         See which checks we've done on each property, make an offer, and follow the sale until it's registered in your name.
       </PageHead>
       <div className="wrap pb-14">
-        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[20rem_minmax(0,1fr)_12rem_auto]">
-          <Choice legend="Show" name="sale-kind" value={kind} onChange={(v) => set("kind", v === "all" ? "" : v)} options={[{ value: "all", label: "All" }, { value: "house", label: "Houses" }, { value: "stand", label: "Stands" }]} />
-          <Field id="place" label="Town or suburb" type="search" value={place} onChange={(e) => set("place", e.target.value)} />
-          <Field id="most" label="Highest price (US$)" type="number" inputMode="numeric" min={0} value={most} onChange={(e) => set("most", e.target.value)} />
-          <label className="flex min-h-11 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-secondary" checked={only} onChange={(e) => set("verified", e.target.checked ? "1" : "")} />Verified only</label>
-        </div>
-        <p className="mt-6 text-muted-foreground" aria-live="polite">{ready || forSale.length ? live ? `${shown.length} ${shown.length === 1 ? "property" : "properties"}. Pictures are examples.` : `${shown.length} sample ${shown.length === 1 ? "property" : "properties"}, to show how this works. None is really for sale.` : "Loading properties…"}</p>
+        <Filters className="grid grid-cols-[20rem_minmax(0,1fr)_12rem_auto] items-end gap-4" label="Search and filter" set={Number(kind !== "all") + Number(!!place.trim()) + Number(!!most) + Number(only)} result={count} onClear={clear}>{(id) => <>
+          <Choice legend="Show" name={`${id}sale-kind`} value={kind} onChange={(v) => set("kind", v === "all" ? "" : v)} options={[{ value: "all", label: "All" }, { value: "house", label: "Houses" }, { value: "stand", label: "Stands" }]} />
+          <Field id={`${id}place`} label="Town or suburb" type="search" value={place} onChange={(e) => set("place", e.target.value)} />
+          <Field id={`${id}most`} label="Highest price (US$)" type="number" inputMode="numeric" min={0} value={most} onChange={(e) => set("most", e.target.value)} />
+          <label className="flex min-h-12 cursor-pointer lg:min-h-11 items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-secondary" checked={only} onChange={(e) => set("verified", e.target.checked ? "1" : "")} />Verified only</label>
+        </>}</Filters>
+        <p className="text-muted-foreground lg:mt-6" aria-live="polite">{ready || forSale.length ? live ? `${count}. Pictures are examples.` : `${shown.length} sample ${shown.length === 1 ? "property" : "properties"}, to show how this works. None is really for sale.` : "Loading properties…"}</p>
         <ul className="mt-4 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((s, i) => (
             <li key={s.id}>

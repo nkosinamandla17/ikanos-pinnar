@@ -85,7 +85,7 @@ const Planner = ({ plan, onChange, onSave }: PlannerProps) => {
               name="wall"
               value={plan.wall}
               onChange={(wall) => set({ wall })}
-              options={(Object.keys(WALLS) as Wall[]).map((w) => ({ value: w, label: w[0].toUpperCase() + w.slice(1), swatch: WALLS[w].color }))}
+              options={(Object.keys(WALLS) as Wall[]).map((w) => ({ value: w, label: w === "render" ? "White" : w[0].toUpperCase() + w.slice(1), swatch: WALLS[w].color }))}
             />
             <Choice legend="Finish quality" name="quality" value={plan.quality} onChange={(quality) => set({ quality, customRate: null })} options={[{ value: "basic", label: "Basic" }, { value: "premium", label: "Premium" }, { value: "luxury", label: "Luxury" }]} />
             <div className="flex items-center justify-between gap-4">

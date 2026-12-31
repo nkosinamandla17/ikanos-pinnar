@@ -17,7 +17,7 @@ const boxOf = (walls: PlanWall[]) => {
 };
 
 /** Grows (or shrinks) everything marked by `r` squares in all directions */
-const grow = (from: Uint8Array, w: number, h: number, r: number) => {
+export const grow = (from: Uint8Array, w: number, h: number, r: number) => {
   let d = from;
   for (const [n, m, step, jump] of [[h, w, 1, w], [w, h, w, 1]]) {
     const out = new Uint8Array(d.length);
@@ -86,7 +86,7 @@ export const shapeOf = (walls: PlanWall[], squares = 260, wide = true): Shape =>
 
 /* ---------- Rooms ---------- */
 
-export const ROOMS = { living: "Living room", bedroom: "Bedroom", kitchen: "Kitchen", bathroom: "Bathroom", passage: "Passage", garage: "Garage", study: "Study", store: "Store" } as const;
+export const ROOMS = { living: "Living room", bedroom: "Bedroom", kitchen: "Kitchen", bathroom: "Bathroom", passage: "Passage", garage: "Garage", study: "Study", store: "Store", stairs: "Stairs", balcony: "Veranda or balcony" } as const;
 export type RoomKind = keyof typeof ROOMS;
 /** A room, with a spot well inside it, its area, and its squares in the shape */
 export interface FoundRoom { x: number; y: number; area: number; id: number; /** Its shorter and longer side at that spot */ slim: number; long: number }
@@ -129,17 +129,43 @@ export const kindOf = (words: string): RoomKind | null => {
   const t = words.toLowerCase();
   const found = ([
     ["bathroom", /bath|toilet|shower|en.?suite|\bw\.?c\b|cloak|ablution/], ["bedroom", /bed/], ["kitchen", /kitchen|scullery|pantry/],
-    ["garage", /garage|car ?port|parking/], ["passage", /passage|hall|corridor|lobby|entrance|foyer|landing/], ["study", /study|office|library/],
+    ["garage", /garage|car ?port|parking/], ["balcony", /balcon|verand|patio|terrace|porch|stoep|lanai|sit ?out|\bdeck\b/], ["stairs", /stair/], ["passage", /passage|hall|corridor|lobby|entrance|foyer|landing/], ["study", /study|office|library/],
     ["store", /store|laundry|utility|linen|closet/], ["living", /lounge|living|dining|family|sitting|\btv\b/],
   ] as [RoomKind, RegExp][]).find(([, look]) => look.test(t));
   return found ? found[0] : null;
 };
 
+/** Whether an opening leads outdoors */
+export const isOutside = (shape: Shape, w: PlanWall, at: number) => {
+  const len = lengthOf(w) || 1;
+  const [ux, uy] = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len];
+  const off = w.t / 2 + shape.cell * 2;
+  return [1, -1].some((s) => {
+    const [i, j] = [Math.floor((w.a[0] + ux * at - uy * off * s - shape.x0) / shape.cell), Math.floor((w.a[1] + uy * at + ux * off * s - shape.y0) / shape.cell)];
+    return i < 0 || j < 0 || i >= shape.w || j >= shape.h || shape.d[j * shape.w + i] === 2;
+  });
+};
+/** Rooms within reach of a spot on a wall */
+const near = ({ x0, y0, cell, w }: Shape, ids: Uint8Array, x: number, y: number) => {
+  const r = 1.4;
+  return [[r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dy]) => ids[Math.floor((y + dy - y0) / cell) * w + Math.floor((x + dx - x0) / cell)]).filter(Boolean);
+};
+/** How much of the way around a room is an outside wall */
+const edgeShare = ({ w, d, cell }: Shape, ids: Uint8Array, { id }: FoundRoom) => {
+  const reach = Math.ceil(1.6 / cell);
+  let [edge, out] = [0, 0];
+  for (let i = 0; i < ids.length; i++) if (ids[i] === id) for (const step of [1, -1, w, -w]) if (ids[i + step] !== id) { edge++; for (let n = 1; n <= reach; n++) if (d[i + step * n] === 2) { out++; break; } }
+  return out / (edge || 1);
+};
 /** A first guess from the size and shape of each room and its outside doors, for people to correct. In feet. */
-export const guessKinds = (shape: Shape, { rooms, ids }: { rooms: FoundRoom[]; ids: Uint8Array }, walls: PlanWall[]): RoomKind[] => {
+export const guessKinds = (shape: Shape, { rooms, ids }: { rooms: FoundRoom[]; ids: Uint8Array }, walls: PlanWall[], upstairs = false): RoomKind[] => {
   const [wide, back] = [new Set<number>(), new Set<number>()];
+  /** Doors into each room */
+  const ways = new Map<number, number>();
+  /** Rooms joined by a wide opening without a door */
+  const joined: number[][] = [];
   for (const w of walls) for (const o of w.openings) {
-    if (o.kind !== "door") continue;
+    if (o.kind === "window" || (o.kind === "gap" && o.w < 3)) continue;
     const len = lengthOf(w) || 1;
     const [ux, uy] = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len];
     const sides = [1, -1].map((k) => {
@@ -147,7 +173,9 @@ export const guessKinds = (shape: Shape, { rooms, ids }: { rooms: FoundRoom[]; i
       const [i, j] = [Math.floor((w.a[0] + ux * o.at - uy * r - shape.x0) / shape.cell), Math.floor((w.a[1] + uy * o.at + ux * r - shape.y0) / shape.cell)];
       return i < 0 || j < 0 || i >= shape.w || j >= shape.h || shape.d[j * shape.w + i] === 2 ? -1 : ids[j * shape.w + i];
     });
-    if (sides.includes(-1)) (o.w > 7 ? wide : back).add(Math.max(...sides));
+    if (o.kind === "gap") { if (Math.min(...sides) > 0 && sides[0] !== sides[1]) joined.push(sides); }
+    else if (sides.includes(-1)) (o.w > 7 && !upstairs ? wide : back).add(Math.max(...sides));
+    else for (const id of sides) ways.set(id, (ways.get(id) ?? 0) + 1);
   }
   const kinds = rooms.map((r): RoomKind => (wide.has(r.id) ? "garage" : r.slim < 6 && r.long > r.slim * 2.6 && r.area > 24 && r.area < r.slim * r.long * 1.6 ? "passage" : r.area < 16 ? "store" : r.area < 72 ? "bathroom" : "bedroom"));
   /** Picks the smallest or largest of the rooms still called bedrooms */
@@ -158,54 +186,152 @@ export const guessKinds = (shape: Shape, { rooms, ids }: { rooms: FoundRoom[]; i
   // Few houses have more than two bathrooms
   kinds.map((k, i) => ({ k, i })).filter(({ k }) => k === "bathroom").sort((a, b) => rooms[b.i].area - rooms[a.i].area).slice(2).forEach(({ i }) => { kinds[i] = "store"; });
   const left = () => kinds.filter((k) => k === "bedroom").length;
+  // Nobody sleeps in a room that has no door
+  const share = () => { for (const pair of joined) { const [a, b] = pair.map((id) => rooms.findIndex((r) => r.id === id)); for (const [p, q] of [[a, b], [b, a]]) if (["living", "passage"].includes(kinds[p]) && kinds[q] === "bedroom" && rooms[q].area > 90) kinds[q] = "living"; } };
+  if (upstairs) {
+    // A narrow strip along the edge of the house without windows is a balcony
+    const windows = new Set(walls.flatMap((w) => w.openings.filter((o) => o.kind === "window").map((o) => { const len = lengthOf(w) || 1; return [w.a[0] + ((w.b[0] - w.a[0]) / len) * o.at, w.a[1] + ((w.b[1] - w.a[1]) / len) * o.at]; })).flatMap(([x, y]) => near(shape, ids, x, y)));
+    rooms.forEach((r, i) => { if (r.slim < 7 && r.long > r.slim * 1.7 && r.area > 14 && ways.has(r.id) && !windows.has(r.id) && edgeShare(shape, ids, r) > 0.34) kinds[i] = "balcony"; });
+    // Upstairs is mostly bedrooms. The room that several others open into is the landing.
+    pick(rooms.some((r) => r.area > 190 && (ways.get(r.id) ?? 0) > 2) ? "living" : "passage", -1, (r) => (ways.get(r.id) ?? 0) > 2);
+    if (!kinds.includes("bathroom") && left() > 1) pick("bathroom", 1, (r) => r.area < 115);
+    share();
+    return kinds;
+  }
   pick("living", -1);
+  share();
   if (!kinds.includes("bathroom") && left() > 1) pick("bathroom", 1, (r) => r.area < 115);
   if (left() > 1 && rooms.some((r, i) => kinds[i] === "bedroom" && back.has(r.id))) pick("kitchen", 1, (r) => back.has(r.id));
   else if (left() > 2) pick("kitchen", 1);
   return kinds;
 };
 
-/* ---------- A whole plan ---------- */
+/* ---------- A whole house ---------- */
 
+type Point = [number, number];
+/** One floor, as read from a drawing */
 export interface FloorPlan {
   walls: PlanWall[];
   /** Feet for each point of the picture. The walls are in points. */
   feet: number;
+  /** Where the corner of the picture lies in the house, in feet, so the floors stand in the right place on each other */
+  at: Point;
   /** Size of the picture, and a small copy of it to check the walls against */
   w: number;
   h: number;
   picture: string;
   /** What people said a room is, by a spot inside it */
   names: { x: number; y: number; kind: RoomKind }[];
-  floors: number;
+}
+/** The floors of a house, from the ground up */
+export interface HousePlan {
+  floors: FloorPlan[];
   /** Someone typed the real width, so the size is no longer a guess */
   sized?: boolean;
+  /** Feet for each point of the sheet the floors came from, to add another floor from it at the same scale */
+  sheet?: number;
 }
+export const FLOORS = ["Ground floor", "First floor", "Second floor"];
 
-const isPoint = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
-export const isFloorPlan = (v: unknown): v is FloorPlan => {
+const isPoint = (p: unknown): p is Point => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+const isFloorPlan = (v: unknown): v is FloorPlan => {
   const p = v as FloorPlan;
-  return !!p && [p.feet, p.w, p.h, p.floors].every((n) => Number.isFinite(n) && n > 0) && p.floors <= 3 && typeof p.picture === "string" && Array.isArray(p.names) && p.names.every((n) => n && n.kind in ROOMS && Number.isFinite(n.x) && Number.isFinite(n.y))
+  return !!p && [p.feet, p.w, p.h].every((n) => Number.isFinite(n) && n > 0) && isPoint(p.at) && typeof p.picture === "string" && Array.isArray(p.names) && p.names.every((n) => n && n.kind in ROOMS && Number.isFinite(n.x) && Number.isFinite(n.y))
     && Array.isArray(p.walls) && p.walls.every((w) => w && isPoint(w.a) && isPoint(w.b) && w.t > 0 && Array.isArray(w.openings) && w.openings.every((o) => o && ["door", "window", "gap"].includes(o.kind) && Number.isFinite(o.at) && o.w > 0));
 };
-
-/** The walls in feet, with the middle of the building at 0, 0 */
-export const inFeet = ({ walls, feet }: Pick<FloorPlan, "walls" | "feet">) => {
-  if (!walls.length) return { walls: [], x: 0, y: 0 };
-  const box = boxOf(walls);
-  const [x, y] = [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2];
-  const at = (p: [number, number]): [number, number] => [(p[0] - x) * feet, (p[1] - y) * feet];
-  return { x, y, walls: walls.map((w): PlanWall => ({ a: at(w.a), b: at(w.b), t: Math.min(1.5, Math.max(0.36, w.t * feet)), openings: w.openings.map((o) => ({ ...o, at: o.at * feet, w: o.w * feet })) })) };
+export const isHousePlan = (v: unknown): v is HousePlan => {
+  const h = v as HousePlan;
+  return !!h && Array.isArray(h.floors) && h.floors.length > 0 && h.floors.length <= FLOORS.length && h.floors.every(isFloorPlan);
+};
+/** Makes the whole house larger or smaller */
+export const resized = (house: HousePlan, k: number): HousePlan => ({ ...house, sheet: house.sheet && house.sheet * k, floors: house.floors.map((f) => ({ ...f, feet: f.feet * k, at: [f.at[0] * k, f.at[1] * k] })) });
+/** The same layout again for the floor above. Doors that lead outside become windows there. */
+export const copyAbove = (floor: FloorPlan): FloorPlan => {
+  const shape = shapeOf(floor.walls);
+  return { ...floor, names: [], walls: floor.walls.map((w) => ({ ...w, openings: w.openings.map(({ at, w: wide, kind, turn }) => (kind === "door" && isOutside(shape, w, at) ? { at, w: wide, kind: "window" as const } : { at, w: wide, kind, ...(turn === undefined ? {} : { turn }) })) })) };
+};
+/** Plans saved before houses could have different floors held one drawing and how often to repeat it */
+export const fromOldPlan = (v: unknown): HousePlan | null => {
+  const old = v as FloorPlan & { floors: number; sized?: boolean };
+  const floor = old && { walls: old.walls, feet: old.feet, at: [0, 0], w: old.w, h: old.h, picture: old.picture, names: old.names };
+  const house = floor && { floors: Array.from({ length: Math.min(FLOORS.length, old.floors || 1) }, () => floor), sized: old.sized };
+  return isHousePlan(house) ? house : null;
 };
 
-/** Outside measurements in points: across and down the picture */
+/** The walls of a floor in feet, where they stand in the house */
+export const inFeet = ({ walls, feet, at }: Pick<FloorPlan, "walls" | "feet" | "at">): PlanWall[] => {
+  const move = (p: Point): Point => [p[0] * feet + at[0], p[1] * feet + at[1]];
+  return walls.map((w) => ({ a: move(w.a), b: move(w.b), t: Math.min(1.5, Math.max(0.36, w.t * feet)), openings: w.openings.map((o) => ({ ...o, at: o.at * feet, w: o.w * feet })) }));
+};
+/** The middle of everything built with these walls */
+export const middleOf = (walls: PlanWall[]): Point => { if (!walls.length) return [0, 0]; const b = boxOf(walls); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; };
+export const moved = (walls: PlanWall[], [dx, dy]: Point): PlanWall[] => walls.map((w) => ({ ...w, a: [w.a[0] + dx, w.a[1] + dy], b: [w.b[0] + dx, w.b[1] + dy] }));
+
+/** Outside measurements: across and down the picture */
 export const spanOf = (walls: PlanWall[]) => { if (!walls.length) return [0, 0]; const b = boxOf(walls); return [b.x1 - b.x0, b.y1 - b.y0]; };
 
 /** Feet for each point, judged by the doors: an ordinary one is about 0.85 m wide. Without doors, by brick walls of 230 mm. */
-export const guessScale = (walls: PlanWall[]) => {
+export const guessScale = (walls: PlanWall[], wide = Math.max(...spanOf(walls))) => {
   const doors = walls.flatMap((w) => w.openings).filter((o) => o.kind === "door" && o.turn !== undefined).map((o) => o.w).sort((a, b) => a - b);
   const thick = walls.map((w) => w.t).sort((a, b) => b - a);
-  const wide = Math.max(...spanOf(walls));
   const guess = doors.length > 1 ? 2.79 / doors[doors.length >> 1] : 0.755 / (thick[Math.floor(thick.length * 0.25)] || 1);
   return Math.min(150 / wide, Math.max(13 / wide, guess));
+};
+
+/* ---------- One floor on another ---------- */
+
+interface Line { at: number; from: number; to: number; out: number }
+/** Walls that run up or across the drawing. Outside walls count for more, because they usually stand on each other. */
+const linesOf = (walls: PlanWall[]) => {
+  const box = walls.length ? boxOf(walls) : { x0: 0, y0: 0, x1: 0, y1: 0, t: 0 };
+  const [ups, levels]: [Line[], Line[]] = [[], []];
+  for (const { a, b, t } of walls) {
+    const [dx, dy] = [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+    if (Math.min(dx, dy) > 0.12 * Math.max(dx, dy)) continue;
+    const up = dy > dx;
+    const k = up ? 0 : 1;
+    const at = (a[k] + b[k]) / 2;
+    const edge = Math.min(at - (up ? box.x0 : box.y0), (up ? box.x1 : box.y1) - at) < t * 1.5;
+    (up ? ups : levels).push({ at, from: Math.min(a[1 - k], b[1 - k]), to: Math.max(a[1 - k], b[1 - k]), out: edge ? 2 : 1 });
+  }
+  return { ups, levels };
+};
+
+/** How to move an upper floor so that its walls stand on the walls below. `fit` is the share of them that do. Both in feet. */
+export const lineUp = (lower: PlanWall[], upper: PlanWall[]): { by: Point; fit: number } => {
+  const [low, high] = [linesOf(lower), linesOf(upper)];
+  const middle: Point = [middleOf(lower)[0] - middleOf(upper)[0], middleOf(lower)[1] - middleOf(upper)[1]];
+  const total = [...high.ups, ...high.levels].reduce((s, l) => s + (l.to - l.from) * l.out, 0);
+  if (!total || !low.ups.length) return { by: middle, fit: 0 };
+  /** The moves that would bring the most walls into line in one direction */
+  const moves = (from: Line[], to: Line[], near: number) => {
+    const all = from.flatMap((p) => to.map((q) => ({ d: q.at - p.at, n: Math.min(p.to - p.from, q.to - q.from) * p.out * q.out }))).filter((m) => Math.abs(m.d - near) < 25);
+    const best = all.map((m) => { const mates = all.filter((o) => Math.abs(o.d - m.d) < 0.6); const n = mates.reduce((s, o) => s + o.n, 0); return { d: mates.reduce((s, o) => s + o.d * o.n, 0) / (n || 1), n }; }).sort((a, b) => b.n - a.n);
+    const out: number[] = [near];
+    for (const { d } of best) { if (out.length > 14) break; if (out.every((o) => Math.abs(o - d) > 0.4)) out.push(d); }
+    return out;
+  };
+  let best = { by: middle, fit: 0, score: -1 };
+  for (const dx of moves(high.ups, low.ups, middle[0])) for (const dy of moves(high.levels, low.levels, middle[1])) {
+    const over = (list: Line[], on: Line[], side: number, end: number) => list.reduce((s, p) => {
+      const near = on.filter((q) => Math.abs(q.at - p.at - side) < 0.75);
+      const covered = near.reduce((n, q) => n + Math.max(0, Math.min(q.to, p.to + end) - Math.max(q.from, p.from + end)) * (q.out === p.out ? 1 : 0.6), 0);
+      return s + Math.min(p.to - p.from, covered) * p.out;
+    }, 0);
+    const fit = (over(high.ups, low.ups, dx, dy) + over(high.levels, low.levels, dy, dx)) / total;
+    const score = fit - Math.hypot(dx - middle[0], dy - middle[1]) * 0.002;
+    if (score > best.score) best = { by: [dx, dy], fit, score };
+  }
+  return { by: best.by, fit: best.fit };
+};
+
+/** Puts a floor on the one below. A drawing from somewhere else may be to another scale, so then a few sizes are tried. */
+export const standOn = (below: FloorPlan, floor: FloorPlan, resize = false): FloorPlan => {
+  const lower = inFeet(below);
+  const [w, d] = spanOf(lower);
+  const [p, q] = spanOf(floor.walls);
+  const sizes = [floor.feet, ...(resize ? [w / p, d / q].filter((f) => f > floor.feet * 0.7 && f < floor.feet * 1.4) : [])];
+  const tries = sizes.map((feet, i) => { const { by, fit } = lineUp(lower, inFeet({ walls: floor.walls, feet, at: [0, 0] })); return { feet, at: by, fit: fit + (i ? 0 : 0.03) }; });
+  const { feet, at } = tries.sort((a, b) => b.fit - a.fit)[0];
+  return { ...floor, feet, at };
 };

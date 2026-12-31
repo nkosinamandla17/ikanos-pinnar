@@ -1,6 +1,7 @@
 import { addDays, addMonths, daysBetween, monthOf, showDate, today as now } from "@/lib/dates";
 import type { Commission, Job, Partner, Rate } from "@/lib/commission";
 import { money } from "@/lib/plan";
+import type { Invite } from "@/lib/invites";
 import type { Post } from "@/lib/posts";
 import type { ClientAccount, Entry, Purchase, Sale } from "@/lib/sales";
 
@@ -8,11 +9,13 @@ import type { ClientAccount, Entry, Purchase, Sale } from "@/lib/sales";
 export type RoomKind = "open" | "living" | "kitchen" | "bedroom" | "bathroom";
 /** Sizes in feet */
 export interface Room { w: number; d: number; h: number; kind?: RoomKind }
-/** The main room, with the home's other rooms once the manager has measured them */
+/** The main room, with the home's other rooms once the owner has measured them */
 export interface HomeRooms extends Room { more?: { kind: RoomKind; w: number; d: number }[] }
 
 export interface Unit {
   id: string;
+  /** Unlike the name, no other property has it, such as MSA-4K7P. It only says which property is meant: it never lets anyone in. */
+  code: string;
   name: string;
   address: string;
   beds: number;
@@ -32,7 +35,11 @@ export interface Lease {
   id: string;
   unitId: string;
   tenant: string;
+  /** How the owner reaches them; either can be empty. Once they join, the email of the account they joined with. */
   email: string;
+  phone?: string;
+  /** The day they joined with an invitation. Until then they see nothing here. */
+  joined?: string | null;
   /** Oldest first. A renewal adds a term, so past rent stays correct. */
   terms: Term[];
   offer: Offer | null;
@@ -105,11 +112,13 @@ export interface Sensor {
 
 export interface Expense { id: string; date: string; label: string; amount: number }
 
+/** The owner's own messages are saved as "manager", as they always were */
 export interface Message { id: string; leaseId: string; sender: "manager" | "tenant"; body: string; sent: string }
 
 export interface Portfolio {
   units: Unit[];
   leases: Lease[];
+  invites: Invite[];
   payments: Payment[];
   tickets: Ticket[];
   applications: Application[];
@@ -314,18 +323,18 @@ export const answer = (message: string, p: Portfolio, l: Lease, day = now()): Re
     if (!owed.length) return { text: `You're paid up. Rent is ${money(rentOn(l, day))} a month, due on the 1st.` };
     return { text: `You owe ${money(owed.reduce((s, x) => s + x.amount, 0))}, due ${showDate(owed.map((x) => x.due).sort()[0])}.`, action: "pay" };
   }
-  if (/\b(manager|landlord|human|person|message|contact)\b/.test(m)) return { text: "Use Messages on this page to write to your property manager." };
+  if (/\b(manager|owner|landlord|landlady|human|person|message|contact)\b/.test(m)) return { text: "Open Messages to write to the property owner." };
   if (/^(hi|hello|hey|thanks|thank you)\b/.test(m)) return { text: "Hello. Ask me about rent, repairs or your lease." };
-  return { text: "I can help with rent, repairs and your lease. For anything else, write to your property manager under Messages." };
+  return { text: "I can help with rent, repairs and your lease. For anything else, write to the property owner under Messages." };
 };
 
 /* ---------- Saved data ---------- */
 
 export const isPortfolio = (v: unknown): v is Portfolio => {
   const p = v as Portfolio;
-  const lists: (keyof Portfolio)[] = ["units", "leases", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions"];
+  const lists: (keyof Portfolio)[] = ["units", "leases", "invites", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions"];
   return !!p && typeof p === "object" && lists.every((k) => Array.isArray(p[k]) && (p[k] as unknown[]).every((x) => !!x && typeof x === "object")) &&
-    p.units.every((u) => typeof u.id === "string" && typeof u.rent === "number" && !!u.room) &&
+    p.units.every((u) => typeof u.id === "string" && typeof u.code === "string" && typeof u.rent === "number" && !!u.room) &&
     p.leases.every((l) => Array.isArray(l.terms) && l.terms.length > 0) &&
     p.applications.every((a) => Array.isArray(a.done)) &&
     p.sales.every((s) => typeof s.price === "number" && !!s.checks) && p.purchases.every((x) => Array.isArray(x.done)) && p.entries.every((e) => typeof e.amount === "number") &&

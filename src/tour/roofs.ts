@@ -33,7 +33,7 @@ export const collector = () => {
     }),
   };
 };
-type Collector = ReturnType<typeof collector>;
+export type Collector = ReturnType<typeof collector>;
 
 /** Loose triangles from a list of points, with where each lies on the covering */
 const triangles = (points: THREE.Vector3[], spot: (v: THREE.Vector3) => [number, number]) => {
@@ -88,6 +88,8 @@ const ribs = () => pattern("ribs", 4, (c, n) => {
     for (const [from, wide, tone] of [[8, 7, "#ffffff"], [15, 7, "#e6e6e6"], [22, 9, "#8b8b8b"], [31, 6, "#b9b9b9"]] as const) { c.fillStyle = tone; c.fillRect(x + from, 0, wide, n); }
   }
 });
+/** Upright ribs, for a wall panel */
+export const ribbed = (color: string) => new THREE.MeshStandardMaterial({ color, map: ribs(), roughness: 0.6, metalness: 0.15 });
 /** Rows of overlapping shingles, no two quite the same shade */
 const tabs = () => pattern("tabs", 4.5, (c, n) => {
   let s = 9;

@@ -1,7 +1,9 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePullDown } from "@/hooks/use-pull-down";
 import { cn } from "@/lib/utils";
 
 export const PageHead = ({ title, children, action }: { title: ReactNode; children?: ReactNode; action?: ReactNode }) => (
@@ -58,16 +60,19 @@ export const SelectField = ({ id, label, value, onChange, children, className }:
   </div>
 );
 
+/** On a phone it rises from the bottom, and closes with a pull down or with a button at the bottom, where the thumb is */
 export const Modal = ({ title, note, onClose, children }: { title: string; note?: ReactNode; onClose: () => void; children: ReactNode }) => (
   <Dialog open onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="sheet outline-none max-h-[92vh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg" {...(note ? {} : { "aria-describedby": undefined })}
+    <DialogContent ref={usePullDown(onClose)} className="sheet overscroll-contain outline-none max-h-[92vh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg" {...(note ? {} : { "aria-describedby": undefined })}
       // On a phone, focusing the first field would throw the keyboard up before anyone has read the form
       onOpenAutoFocus={(e) => { if (matchMedia("(pointer: coarse)").matches) { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } }}>
-      <DialogHeader className="text-left">
+      <span aria-hidden className="grip absolute left-1/2 top-2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-foreground/25 lg:hidden" />
+      <DialogHeader className="grip text-left">
         <DialogTitle className="pr-8 font-display text-3xl">{title}</DialogTitle>
         {note && <DialogDescription>{note}</DialogDescription>}
       </DialogHeader>
       {children}
+      <div className="actions only-close lg:hidden"><Button variant="outline" onClick={onClose}>Close</Button></div>
     </DialogContent>
   </Dialog>
 );

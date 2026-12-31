@@ -139,7 +139,7 @@ const Sales = () => {
                   </div>
                   <div>
                     {p.status === "accepted" && BUY_STEPS.map(([id, label]) => (
-                      <label key={id} className="flex min-h-11 cursor-pointer items-center gap-3 lg:min-h-9"><input type="checkbox" className="h-5 w-5 shrink-0 accent-secondary" disabled={busy} checked={p.done.includes(id)} onChange={(e) => step(p, id, e.target.checked)} />{label}</label>
+                      <label key={id} className="flex min-h-12 cursor-pointer items-center gap-3 lg:min-h-9"><input type="checkbox" className="h-5 w-5 shrink-0 accent-secondary" disabled={busy} checked={p.done.includes(id)} onChange={(e) => step(p, id, e.target.checked)} />{label}</label>
                     ))}
                   </div>
                   <div className="flex gap-2 lg:justify-end">

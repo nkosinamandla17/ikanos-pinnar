@@ -53,7 +53,7 @@ const Property = () => {
   const sale = forSale.find((s) => s.id === saleId);
   const search = (useLocation().state as { search?: string } | null)?.search ?? "";
   usePageHead(sale ? { title: `${sale.name}, ${sale.address} | Ikanós Pinnâh`, description: sale.about || saleFacts(sale) } : ready ? { index: false } : undefined);
-  const back = <Link to={{ pathname: "/buy", search }} className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All properties</Link>;
+  const back = <Link to={{ pathname: "/buy", search }} className="inline-flex min-h-12 items-center gap-2 underline underline-offset-4"><ArrowLeft className="h-4 w-4" aria-hidden />All properties</Link>;
   if (!sale) return <div className="wrap py-14">{ready ? <h1 className="mb-4 font-display text-4xl leading-tight">This property is no longer for sale</h1> : <p className="mb-4 text-lg" role="status">Loading…</p>}{back}</div>;
   const facts = [["Price", money(sale.price)], ["Size", saleFacts(sale)], ["Ownership", TENURES[sale.tenure]], ["Place", sale.address]];
 

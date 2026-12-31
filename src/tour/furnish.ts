@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { FoundRoom, RoomKind, Shape } from "@/lib/floor-plan";
 import { FURNITURE, type Kind } from "@/lib/tour";
-import { block, gloss, marble, plainly } from "./assets";
+import { block, darkMetal, gloss, marble, plainly } from "./assets";
 import { buildFurniture } from "./furniture";
 
 /** Puts everyday furniture in each room, so its size is easy to judge. Pieces keep clear of doors, and are left out where they don't fit. */
@@ -89,7 +89,34 @@ export const readyFurniture = async () => {
   }
 };
 
-export const furnish = (shape: Shape, ids: Uint8Array, rooms: (FoundRoom & { kind: RoomKind })[], doors: Door[], base: number) => {
+/** Steps along the longer side of a room: one flight, or two side by side when the room is wide. On the top floor they go down. */
+const stairs = (group: THREE.Group, { left, right, back, front }: { left: number; right: number; back: number; front: number }, floor: (x: number, z: number) => boolean, base: number, top: boolean) => {
+  const alongX = right - left > front - back;
+  const [slim, long] = alongX ? [front - back, right - left] : [right - left, front - back];
+  const two = slim > 6.2;
+  const wide = Math.min(3.6, two ? slim / 2 - 0.15 : slim - 0.2);
+  const count = two ? 7 : 14;
+  const deep = Math.min(0.95, (long - (two ? wide : 0)) / count);
+  const [tread, metal] = [gloss("#d8d2c6", 0.5), darkMetal()];
+  const put = (across: number, along: number, w: number, d: number, step: number) => {
+    const [x, z] = alongX ? [left + along, back + across] : [left + across, front - along];
+    if (!floor(x, z)) return;
+    // Going down, each step is darker than the one before
+    const material = top ? gloss(`#${new THREE.Color("#d8d2c6").multiplyScalar(Math.max(0.12, 1 - step * 0.075)).getHexString()}`, 0.7) : tread;
+    const h = top ? 0.04 : 0.62 * step;
+    group.add(alongX ? block(d, h, w, material, x, base, z, 0.02) : block(w, h, d, material, x, base, z, 0.02));
+  };
+  for (let i = 0; i < count; i++) put(wide / 2 + 0.1, deep * (i + 0.5), wide, deep - (top ? 0.06 : 0), i + 1);
+  if (two) {
+    const end = deep * count;
+    put(slim / 2, end + Math.min(wide, long - end) / 2, slim - 0.2, Math.min(wide, long - end), count);
+    for (let i = 0; i < count; i++) put(slim - wide / 2 - 0.1, end - deep * (i + 0.5), wide, deep - (top ? 0.06 : 0), count + i + 1);
+  }
+  if (top) { const m = two ? slim / 2 : wide + 0.25; const l = deep * count; group.add(alongX ? block(l, 3, 0.12, metal, left + l / 2, base, back + m, 0.01) : block(0.12, 3, l, metal, left + m, base, front - l / 2, 0.01)); }
+};
+
+/** `top` is true on the highest floor of a house that has more than one */
+export const furnish = (shape: Shape, ids: Uint8Array, rooms: (FoundRoom & { kind: RoomKind })[], doors: Door[], base: number, top = false) => {
   const group = new THREE.Group();
 
   for (const room of rooms) {
@@ -153,7 +180,9 @@ export const furnish = (shape: Shape, ids: Uint8Array, rooms: (FoundRoom & { kin
     };
     const maybe = (piece: Piece, spot: Spot, solid = true) => { if (fits(piece, spot)) put(piece, spot, solid); };
 
-    if (room.kind === "bedroom") {
+    if (room.kind === "stairs") stairs(group, { left, right, back, front }, floor, base, top);
+    else if (room.kind === "balcony") against("plant", false);
+    else if (room.kind === "bedroom") {
       const bed = against("bed", true);
       if (bed) {
         for (const s of [-1, 1]) maybe("nightstand", from(bed, -2.6, s * 3.4));
