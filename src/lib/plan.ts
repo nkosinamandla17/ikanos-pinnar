@@ -13,7 +13,7 @@ export interface Plan extends RoofChoice {
   floors: number;
   wall: Wall;
   quality: Quality;
-  /** User's own cost per square metre; null uses the rate for the quality */
+  /** What a builder quoted per square metre. Null uses our list of materials. */
   customRate: number | null;
 }
 
@@ -33,20 +33,10 @@ export const LIMITS = {
 } as const;
 
 /**
- * US dollars per square metre, from the middle of 2026 estimates for Harare: basic 380-450, mid-range 550-700,
+ * Published US dollars per square metre, which the list of materials in lib/bill.ts is checked against: the middle of 2026 estimates for Harare: basic 380-450, mid-range 550-700,
  * high-end 700-900 (propzone.co.zw and fingaz.co.zw, April 2026). Land and council fees are extra.
  */
 export const RATES: Record<Quality, number> = { basic: 415, premium: 625, luxury: 800 };
-
-/** Share of the total by building stage; adds up to 1 */
-export const STAGES = [
-  { name: "Framing", share: 0.25 },
-  { name: "Electrical", share: 0.18 },
-  { name: "Foundation", share: 0.15 },
-  { name: "Plumbing", share: 0.15 },
-  { name: "Finishing", share: 0.15 },
-  { name: "Roofing", share: 0.12 },
-];
 
 export const WALLS: Record<Wall, { label: string; color: string }> = {
   render: { label: "White render", color: "#fbf8f2" },
@@ -98,8 +88,6 @@ export const SAMPLE_PROJECTS: Project[] = [
 
 /** Square metres over all floors */
 export const floorArea = (p: Plan) => Math.round(toMetres(p.width) * toMetres(p.depth) * p.floors);
-export const planRate = (p: Plan) => p.customRate ?? RATES[p.quality];
-export const planCost = (p: Plan) => floorArea(p) * planRate(p);
 
 export const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -107,13 +95,13 @@ export const money = (n: number) =>
 export const statusOf = (progress: number) =>
   progress >= 100 ? "Completed" : progress >= 20 ? "In progress" : "Planning";
 
-export const planSummary = (p: Plan) =>
+export const planSummary = (p: Plan, cost?: number) =>
   [
     `${p.type === "house" ? "House" : "Apartment building"}, ${p.floors} ${p.floors === 1 ? "floor" : "floors"}`,
     `Footprint: ${showLength(p.width)} x ${showLength(p.depth)}`,
     `Floor area: ${floorArea(p).toLocaleString("en-US")} m²`,
     `Roof: ${roofInWords(p)}. Walls: ${WALLS[p.wall].label.toLowerCase()}`,
-    `Estimate: ${money(planCost(p))} at $${planRate(p)} per m²${p.customRate === null ? ` (${p.quality} finish)` : ""}`,
+    ...(cost === undefined ? [] : [`Estimate: ${money(cost)}, about $${Math.round(cost / floorArea(p))} per m²${p.customRate === null ? ` (${p.quality} finish)` : ""}`]),
   ].join("\n");
 
 const within = (v: unknown, [min, max]: readonly [number, number]) =>

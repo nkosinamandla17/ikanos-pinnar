@@ -3,17 +3,18 @@ import { addDays, addMonths, daysBetween, monthOf, showDate, today } from "@/lib
 import { money } from "@/lib/plan";
 import { checkSensor, isOverdue, leaseEnd, leaseStart, rentOn, unanswered, type Lease, type Portfolio } from "@/lib/property";
 import { cash, total } from "@/lib/sales";
+import { stageOf } from "@/lib/works";
 
-export type JobKind = "rent" | "repair" | "message" | "tenant" | "money";
+export type JobKind = "rent" | "repair" | "message" | "tenant" | "money" | "build";
 /** What the filters on the dashboard are called */
-export const KINDS: Record<JobKind, string> = { rent: "Rent", repair: "Repairs", message: "Messages", tenant: "Tenants", money: "Money" };
+export const KINDS: Record<JobKind, string> = { rent: "Rent", repair: "Repairs", message: "Messages", tenant: "Tenants", money: "Money", build: "Building" };
 
 /** Something waiting for the property owner. `rank` 0 comes first. */
 export interface Job {
   rank: 0 | 1 | 2 | 3;
   kind: JobKind;
   /** Which picture goes with it */
-  icon: "rent" | "repair" | "message" | "account" | "pay" | "meter" | "offer" | "applicant" | "company" | "lease" | "commission";
+  icon: "rent" | "repair" | "message" | "account" | "pay" | "meter" | "offer" | "applicant" | "company" | "lease" | "commission" | "build";
   tone: "bad" | "warn" | "neutral";
   text: string;
   note: string;
@@ -45,6 +46,17 @@ export const todoOf = (data: Portfolio, staff: boolean, day = today()): Job[] =>
       return e.status === "reported"
         ? { rank: 1, kind: "money", icon: "account", tone: "warn", text: `${client} says they sent ${money(total(e))}`, note: "Check that it reached the trust account.", act: "Check it", to: "/funds", find: client }
         : { rank: 1, kind: "money", icon: "pay", tone: "warn", text: `${client} said yes to spending ${money(total(e))}`, note: `Pay for ${e.label.toLowerCase()}, from their money.`, act: "Pay it", to: "/funds", find: client };
+    }),
+    ...data.milestones.flatMap((m): Job[] => {
+      const s = stageOf(m, data, day);
+      const client = data.accounts.find((a) => a.id === m.accountId)?.client ?? "A client";
+      const job = (rank: Job["rank"], tone: Job["tone"], text: string, note: string, act: string): Job[] => [{ rank, kind: "build", icon: "build", tone, text, note, act, to: "/builds", find: client }];
+      if (s.booked && s.booked.day <= day) return job(1, "warn", `${m.name} was inspected for ${client}`, `By ${s.booked.inspector}, booked for ${showDate(s.booked.day)}.`, "Write the result");
+      if (s.objection?.status === "mediation") return s.booked ? [] : job(1, "warn", `${client} asked for a mediator`, `About ${m.name.toLowerCase()}. Its money is on hold.`, "Look");
+      if (s.objection) return s.booked || s.lookedAgain ? [] : job(0, "bad", `${client} objects to an inspection`, `Of ${m.name.toLowerCase()}. Its money is on hold.`, "Send someone else");
+      if (s.state === "ready") return job(1, "warn", `${m.name} is ready to inspect`, `The builder finished it for ${client}.`, "Book an inspection");
+      if (s.state === "passed") return job(2, "neutral", `${m.name} has passed its inspection`, `You can ask ${client} for the money.`, "Ask for it");
+      return s.late && s.state !== "proposed" ? job(1, "warn", `${m.name} is late`, `It should have been finished for ${client} on ${showDate(m.due)}.`, "Look") : [];
     }),
     ...data.sensors.filter((s) => checkSensor(s).alert).map((s): Job => ({ rank: 1, kind: "repair", icon: "meter", tone: "warn", text: `Check the ${s.device.toLowerCase()} at ${homeOf(s.unitId)}`, note: "Its readings have been unusual for three days.", act: "Look", to: "/maintenance", find: s.device })),
     ...data.purchases.filter((p) => p.status === "new").map((p): Job => ({ rank: 2, kind: "money", icon: "offer", tone: "warn", text: `${p.name} offers ${money(p.amount)}`, note: `To buy ${data.sales.find((s) => s.id === p.saleId)?.name ?? "a property"}.`, act: "Answer", to: "/sales", find: p.name })),

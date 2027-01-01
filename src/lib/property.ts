@@ -4,6 +4,7 @@ import { money } from "@/lib/plan";
 import type { Invite } from "@/lib/invites";
 import type { Post } from "@/lib/posts";
 import type { ClientAccount, Entry, Purchase, Sale } from "@/lib/sales";
+import type { Builder, Inspection, Milestone, Objection, SiteUpdate } from "@/lib/works";
 
 /** "open" is a living area with the kitchen along one wall */
 export type RoomKind = "open" | "living" | "kitchen" | "bedroom" | "bathroom";
@@ -134,6 +135,11 @@ export interface Portfolio {
   partners: Partner[];
   jobs: Job[];
   commissions: Commission[];
+  milestones: Milestone[];
+  inspections: Inspection[];
+  objections: Objection[];
+  updates: SiteUpdate[];
+  builders: Builder[];
 }
 
 export const newId = (prefix: string) => `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
@@ -332,12 +338,13 @@ export const answer = (message: string, p: Portfolio, l: Lease, day = now()): Re
 
 export const isPortfolio = (v: unknown): v is Portfolio => {
   const p = v as Portfolio;
-  const lists: (keyof Portfolio)[] = ["units", "leases", "invites", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions"];
+  const lists: (keyof Portfolio)[] = ["units", "leases", "invites", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions", "milestones", "inspections", "objections", "updates", "builders"];
   return !!p && typeof p === "object" && lists.every((k) => Array.isArray(p[k]) && (p[k] as unknown[]).every((x) => !!x && typeof x === "object")) &&
     p.units.every((u) => typeof u.id === "string" && typeof u.code === "string" && typeof u.rent === "number" && !!u.room) &&
     p.leases.every((l) => Array.isArray(l.terms) && l.terms.length > 0) &&
     p.applications.every((a) => Array.isArray(a.done)) &&
     p.sales.every((s) => typeof s.price === "number" && !!s.checks) && p.purchases.every((x) => Array.isArray(x.done)) && p.entries.every((e) => typeof e.amount === "number") &&
     p.rates.every((r) => typeof r.percent === "number") && p.commissions.every((c) => typeof c.amount === "number") &&
+    p.milestones.every((m) => typeof m.budget === "number") && [...p.inspections, ...p.updates].every((x) => Array.isArray(x.photos)) && p.builders.every((b) => Array.isArray(b.works) && !!b.checks) &&
     p.sensors.every((s) => Array.isArray(s.readings) && s.readings.length > 3);
 };

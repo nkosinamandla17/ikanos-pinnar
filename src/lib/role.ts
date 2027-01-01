@@ -21,4 +21,4 @@ export const rolesOf = ({ staff, data, home, chosen }: { staff: boolean; data: P
 
 /** Which side a page belongs to. Undefined for pages open to everyone. */
 export const sideOf = (pathname: string): Role | undefined =>
-  /^\/tenant\b/.test(pathname) ? "tenant" : /^\/account\b/.test(pathname) ? "client" : /^\/(overview|units|applications|maintenance|payments|messages|sales|funds|commission)\b/.test(pathname) ? "owner" : undefined;
+  /^\/tenant\b/.test(pathname) ? "tenant" : /^\/account\b/.test(pathname) ? "client" : /^\/(overview|units|applications|maintenance|payments|messages|sales|funds|commission|builds|builders)\b/.test(pathname) ? "owner" : undefined;

@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Row, Rows, Section, Tag, type Tone } from "@/components/kit";
 import { showDate } from "@/lib/dates";
-import { csv } from "@/lib/property";
+import { saveSheet } from "@/lib/save";
 import { STAGES, cash, entriesOf, funds, total, type ClientAccount, type Entry } from "@/lib/sales";
 
 const STATUS: Record<Entry["status"], [Tone, string]> = {
@@ -42,13 +42,8 @@ export const Stages = ({ account: { purpose, stage } }: { account: ClientAccount
 
 export const Ledger = ({ account, entries, action }: { account: ClientAccount; entries: Entry[]; action: (e: Entry) => ReactNode }) => {
   const list = entriesOf(entries, account.id);
-  const save = () => {
-    const lines = [["Date", "Settled", "Description", "Details", "In (US$)", "Out (US$)", "Our fee, included (US$)", "Status"],
-      ...list.map((e) => [e.date, e.settled ?? "", e.label, e.detail, e.kind === "in" ? e.amount : "", e.kind === "out" ? total(e) : "", e.fee || "", STATUS[e.status][1]])];
-    const url = URL.createObjectURL(new Blob(["\ufeff", csv(lines)], { type: "text/csv" }));
-    Object.assign(document.createElement("a"), { href: url, download: `ikanos-pinnah-${account.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const save = () => saveSheet(`ikanos-pinnah-${account.title}`, [["Date", "Settled", "Description", "Details", "In (US$)", "Out (US$)", "Our fee, included (US$)", "Status"],
+      ...list.map((e) => [e.date, e.settled ?? "", e.label, e.detail, e.kind === "in" ? e.amount : "", e.kind === "out" ? total(e) : "", e.fee || "", STATUS[e.status][1]])]);
   return (
     <Section title="Money in and out" action={list.length > 0 && <Button variant="outline" className="h-11" onClick={save}><Download /> Download for Excel</Button>}>
       <Rows>

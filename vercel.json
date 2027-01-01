@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/:page(login|overview|units|applications|maintenance|payments|messages|sales|funds|commission|account|tenant)",
+      "source": "/:page(login|overview|units|applications|maintenance|payments|messages|sales|funds|commission|builds|builders|account|tenant)",
       "destination": "/app.html"
     },
     {
@@ -14,7 +14,7 @@
       "destination": "/app.html"
     },
     {
-      "source": "/:list(buy|news|tour)/:id",
+      "source": "/:list(buy|news|tour|directory)/:id",
       "destination": "/app.html"
     }
   ],
@@ -36,7 +36,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(self), xr-spatial-tracking=(self), microphone=(), geolocation=()"
+          "value": "camera=(self), xr-spatial-tracking=(self), microphone=(), geolocation=(self)"
         }
       ]
     },

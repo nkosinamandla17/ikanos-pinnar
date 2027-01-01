@@ -20,14 +20,14 @@ const showEnd = (el: HTMLElement | null) => { const box = el?.closest("[role=dia
 /** The menu at the top of the public pages, and the tabs at the bottom of every page on a phone */
 const Navigation = ({ app = false }: { app?: boolean }) => {
   const { live, user } = usePortfolio();
-  const { pages, groups, tabs, account, isHere } = useLinks();
+  const { pages, extra, groups, tabs, account, isHere } = useLinks();
   const [open, setOpen] = useState(false);
   const signOut = useSignOut();
 
   const tabList = app ? tabs : [["/buy", "Buy"], ["/#homes", "Rent"], ["/papers", "Papers"], account];
   const rest = (links: [string, string][]) => links.filter(([to]) => !tabList.some(([shown]) => shown === to));
   // What people open every day goes last, nearest the thumb
-  const lists = ([["Our website", rest(pages)], ["Your pages", app ? rest(groups.flatMap(([, links]) => links)) : []]] as const).filter(([, links]) => links.length);
+  const lists = ([["Our website", rest([...pages, ...extra])], ["Your pages", app ? rest(groups.flatMap(([, links]) => links)) : []]] as const).filter(([, links]) => links.length);
   const more = lists.flatMap(([, links]) => links);
 
   return (

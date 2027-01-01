@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crop, Download, FileUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crop, Download, FileUp, Plus, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import Bill, { Between } from "@/components/Bill";
 import Choice from "@/components/Choice";
 import DesignPicker from "@/components/DesignPicker";
 import PlanEditor from "@/components/PlanEditor";
@@ -12,12 +13,16 @@ import PlanSheet from "@/components/PlanSheet";
 import RangeField from "@/components/RangeField";
 import RoofPicker from "@/components/RoofPicker";
 import { Modal, Section, SelectField } from "@/components/kit";
+import { usePrices } from "@/hooks/use-prices";
 import { useStored } from "@/hooks/use-stored";
+import { billOf, sizesOfFloors } from "@/lib/bill";
+import { builtFloors, roomSpots } from "@/lib/built";
 import { DESIGNS, choicesOf, type Design } from "@/lib/design";
-import { FLOORS, ROOMS, copyAbove, fromOldPlan, guessKinds, inFeet, isHousePlan, middleOf, moved, resized, roomsOf, shapeOf, spanOf, standOn, type FloorPlan as Floor, type HousePlan, type Kind, type RoomKind } from "@/lib/floor-plan";
+import { FLOORS, ROOMS, copyAbove, fromOldPlan, inFeet, isHousePlan, resized, spanOf, standOn, type FloorPlan as Floor, type HousePlan, type Kind, type RoomKind } from "@/lib/floor-plan";
 import type { Found, OpenPlan } from "@/lib/open-plan";
 import { RATES, WALLS, money, type Quality, type Wall } from "@/lib/plan";
-import { isRoofChoice, type RoofChoice } from "@/lib/roof";
+import { coverOf, isRoofChoice, type RoofChoice } from "@/lib/roof";
+import { houseCode, standPath } from "@/lib/share-house";
 import { showArea, showLength, toFeet, toMetres, toSquareMetres } from "@/lib/units";
 
 interface Style extends RoofChoice { wall: Wall; quality: Quality; design: Design }
@@ -138,24 +143,13 @@ const FloorPlan = () => {
   };
   const lower = (at: number) => { if (plan) change({ ...plan, floors: plan.floors.map((f, i, all) => (i === at ? all[at - 1] : i === at - 1 ? all[at] : f)) }); };
 
-  /** Every floor in feet around the middle of the house, with its rooms and size */
-  const built = useMemo(() => {
-    const laid = floors.map((f) => inFeet(f));
-    const [cx, cy] = middleOf(laid.flat());
-    return laid.map((list, f) => {
-      const walls = moved(list, [-cx, -cy]);
-      const { feet, at, names } = floors[f];
-      const shape = shapeOf(walls);
-      const found = roomsOf(shape);
-      const guesses = guessKinds(shape, found, walls, f > 0);
-      const spots = names.map((n) => ({ ...n, room: found.ids[Math.floor((n.y * feet + at[1] - cy - shape.y0) / shape.cell) * shape.w + Math.floor((n.x * feet + at[0] - cx - shape.x0) / shape.cell)] }));
-      const rooms = found.rooms.map((r, i) => ({ ...r, kind: spots.find((s) => s.room === r.id)?.kind ?? guesses[i] }));
-      return { walls, rooms, area: shape.inside, toPicture: (x: number, y: number) => ({ x: (x + cx - at[0]) / feet, y: (y + cy - at[1]) / feet }) };
-    });
-  }, [floors]);
+  const built = useMemo(() => builtFloors(floors), [floors]);
   const { design, roof, cover, roofColour, wall, quality } = style;
-  const model = useMemo(() => ({ floors: built.map(({ walls, rooms }) => ({ walls, rooms: rooms.map(({ x, y, kind }) => ({ x, y, kind })) })), design, roof, cover, roofColour, wall }), [built, design, roof, cover, roofColour, wall]);
+  const model = useMemo(() => ({ floors: roomSpots(built), design, roof, cover, roofColour, wall }), [built, design, roof, cover, roofColour, wall]);
   const look = useMemo(() => ({ inside, evening, floor }), [inside, evening, floor]);
+  const [own, setOwn] = usePrices();
+  const sizes = useMemo(() => (built.length ? sizesOfFloors(built, { roof }, spanOf(built[0].walls)) : null), [built, roof]);
+  const bill = useMemo(() => sizes && billOf(sizes, { wall, cover: coverOf({ roof, cover }), quality }, own), [sizes, wall, roof, cover, quality, own]);
   /** The floor below, as lines on the drawing of this one */
   const below = useMemo(() => {
     if (!floor || !floors[floor]) return undefined;
@@ -192,7 +186,7 @@ const FloorPlan = () => {
   );
 
   const now = built[floor];
-  if (!plan || !now) {
+  if (!plan || !now || !bill) {
     return (
       <div className="wrap pb-14">
         {upload}
@@ -229,7 +223,6 @@ const FloorPlan = () => {
   const several = floors.length > 1;
   const [across, down] = spanOf(floors[0].walls).map((n) => n * floors[0].feet);
   const total = built.reduce((sum, f) => sum + f.area, 0);
-  const cost = toSquareMetres(total) * RATES[quality];
   const count = (kind: Kind) => floors[floor].walls.flatMap((w) => w.openings).filter((o) => o.kind === kind).length;
   const typed = width ?? toMetres(across).toFixed(1);
   const setSize = (text: string) => {
@@ -302,9 +295,11 @@ const FloorPlan = () => {
             </div>
             <div aria-live="polite">
               <p className="text-sm font-semibold">Estimated build cost</p>
-              <p className="font-display text-5xl leading-none tabular-nums">{money(Math.round(cost / 100) * 100)}</p>
-              <p className="mt-1.5 text-sm text-muted-foreground">{showArea(total)}{several ? ` on ${floors.length} floors` : ""} at ${RATES[quality]} per m², without land and council fees</p>
+              <p className="font-display text-5xl leading-none tabular-nums">{money(bill.total)}</p>
+              <Between bill={bill} className="mt-1.5 text-sm" />
+              <p className="mt-1.5 text-sm text-muted-foreground">{showArea(total)}{several ? ` on ${floors.length} floors` : ""}, about ${Math.round(bill.total / toSquareMetres(total))} per m². <a href="#cost" className="inline-block underline underline-offset-4 max-lg:py-2">See the list of materials</a></p>
             </div>
+            <Button asChild variant="outline" className="h-11 w-full"><Link to={standPath(houseCode({ kind: "floors", house: plan, look: { design, roof, cover, roofColour, wall } }))}><Smartphone /> See it full size on the stand</Link></Button>
             <Choice legend="Finish quality" name="plan-quality" value={quality} onChange={(next) => setStyle({ ...style, quality: next })} options={[{ value: "basic", label: "Basic" }, { value: "premium", label: "Premium" }, { value: "luxury", label: "Luxury" }]} />
             <div>
               <h2 className="text-sm font-semibold">Floors</h2>
@@ -325,7 +320,9 @@ const FloorPlan = () => {
         </div>
       </div>
 
-      <div className="wrap grid gap-x-12 gap-y-12 pb-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <Bill bill={bill} own={own} onOwn={setOwn} title={`from my floor plan, ${Math.round(toSquareMetres(total))} m2`} />
+
+      <div className="wrap grid gap-x-12 gap-y-12 pb-14 pt-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Section title="Check the walls" note={`We marked ${floors[floor].walls.length} walls, ${count("door")} doors and ${count("window")} windows on ${several ? `the ${FLOORS[floor].toLowerCase()}` : "your drawing"}. ${count("window") ? "Fix anything we missed or got wrong, and the house changes with it." : "To add windows, choose Window and tap the walls where they belong."}`} className="min-w-0">
           <div className="space-y-4">
             {pickFloor("plan-wall-floor", "Which floor to check")}

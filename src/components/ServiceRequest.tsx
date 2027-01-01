@@ -8,7 +8,7 @@ import type { Provider } from "@/data/providers";
 import { usePortfolio } from "@/hooks/use-portfolio";
 
 /** Asking for a company through us. This is how a job is traced back to the site, so commission can be paid on it. */
-const ServiceRequest = ({ company, partner, onClose }: { company: Provider; partner: boolean; onClose: () => void }) => {
+const ServiceRequest = ({ company, partner, onClose }: { company: Pick<Provider, "id" | "name">; partner: boolean; onClose: () => void }) => {
   const { live, user, requestService } = usePortfolio();
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {

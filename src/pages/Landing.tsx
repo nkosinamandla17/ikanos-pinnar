@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Box, FileText, HandCoins, KeyRound, MessageCircle, Ruler, Scale, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Calculator, FileText, HandCoins, KeyRound, MessageCircle, Ruler, Scale, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/web/hero-1600.webp";
 import tower from "@/assets/web/tower-900.webp";
@@ -25,13 +25,15 @@ const SERVICES = [
   [ShieldCheck, "Buy a house or a verified stand", "See which ownership and council checks are done, then make an offer.", "/buy", "See property for sale"],
   [FileText, "Know which papers you need", "Checklists for buying, building, checking a stand and changing ownership, with where to get each paper.", "/papers", "Open the checklists"],
   [Scale, "Speak to a property lawyer", "Prepare your question, then contact a Zimbabwean firm directly.", "/lawyers", "Find a lawyer"],
-  [HandCoins, "Build while you're abroad", "See the money held for your project, approve each payment and follow the work.", "/account", "Open an account"],
+  [HandCoins, "Build while you're abroad", "Pay stage by stage, after an inspection by someone who isn't the builder. Nothing is paid until you say yes.", "/build", "See how it works"],
+  [Calculator, "Plan the house and see the cost", "Choose the size, rooms and roof. You get a list of materials with prices in US dollars.", "/planner", "Plan a house"],
+  [Smartphone, "See it on your stand, full size", "Someone at the stand opens a link and sees the house on the ground in front of them. No app needed.", "/stand", "Try it"],
 ] as const;
 
 const title = "font-display text-[clamp(2.25rem,4.2vw,3.25rem)] leading-[1.08]";
 
 const Landing = () => {
-  const { listings, posts, ready, live, user } = usePortfolio();
+  const { listings, posts, ready, live } = usePortfolio();
   const track = useRef<HTMLUListElement>(null);
   const slide = (way: number) => track.current?.scrollBy({ left: way * 340, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const facts = listings.length
@@ -61,7 +63,7 @@ const Landing = () => {
           {SERVICES.map(([Icon, name, text, to, action]) => (
             <li key={to} className="flex gap-5 border-t border-foreground/40 py-6">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground"><Icon className="h-5 w-5" aria-hidden /></span>
-              <div><h3 className="text-xl font-semibold">{name}</h3><p className="mt-1 max-w-[46ch] text-muted-foreground">{text}</p><Link to={to} className="mt-1 inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">{to === "/account" && !live ? "See an example account" : to === "/account" && user ? "Go to my account" : action}<ArrowRight className="h-4 w-4" aria-hidden /></Link></div>
+              <div><h3 className="text-xl font-semibold">{name}</h3><p className="mt-1 max-w-[46ch] text-muted-foreground">{text}</p><Link to={to} className="mt-1 inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">{action}<ArrowRight className="h-4 w-4" aria-hidden /></Link></div>
             </li>
           ))}
         </ul>

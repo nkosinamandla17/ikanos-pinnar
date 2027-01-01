@@ -5,10 +5,12 @@ import Planner from "@/components/Planner";
 import ProjectDialog from "@/components/ProjectDialog";
 import Projects from "@/components/Projects";
 import SiteView from "@/components/SiteView";
+import { usePrices } from "@/hooks/use-prices";
 import { useStored } from "@/hooks/use-stored";
-import { DEFAULT_PLAN, SAMPLE_PROJECTS, isPlan, isProjectList, planCost, type Plan, type Project } from "@/lib/plan";
+import { planCost } from "@/lib/bill";
+import { DEFAULT_PLAN, SAMPLE_PROJECTS, isPlan, isProjectList, type Plan, type Project } from "@/lib/plan";
 
-const SECTIONS = [["#site", "On your site"], ["#projects", "Projects"], ["#directory", "Builders, suppliers and agents"]];
+const SECTIONS = [["#cost", "What it costs"], ["#site", "On your site"], ["#projects", "Projects"], ["#directory", "Builders, suppliers and agents"]];
 
 /** Projects someone added before rates were per square metre. The old sample ones are left behind. */
 const ownProjects = (): Project[] => {
@@ -26,11 +28,12 @@ const goTo = (id: string) => document.getElementById(id)?.scrollIntoView();
 const Index = () => {
   const [plan, setPlan] = useStored<Plan>("ikainos-plan-2", DEFAULT_PLAN, isPlan);
   const [projects, setProjects] = useStored<Project[]>("ikainos-projects-2", [...ownProjects(), ...SAMPLE_PROJECTS], isProjectList);
+  const [own, setOwn] = usePrices();
   const [draft, setDraft] = useState<Project | null>(null);
   const isNew = !!draft && !projects.some((p) => p.id === draft.id);
 
   const startProject = () =>
-    setDraft({ id: `p-${Date.now()}`, name: "", location: "", budget: Math.round(planCost(plan)), progress: 0, plan });
+    setDraft({ id: `p-${Date.now()}`, name: "", location: "", budget: Math.round(planCost(plan, own)), progress: 0, plan });
 
   const saveProject = (project: Project) => {
     setProjects((list) => (isNew ? [project, ...list] : list.map((p) => (p.id === project.id ? project : p))));
@@ -60,7 +63,7 @@ const Index = () => {
           {SECTIONS.map(([href, label]) => <li key={href} className={href === "#directory" ? "max-lg:hidden" : "shrink-0"}><a href={href} className="mr-5 flex min-h-12 min-w-12 items-center whitespace-nowrap underline underline-offset-4 -outline-offset-2">{label}</a></li>)}
         </ul>
       </nav>
-        <Planner plan={plan} onChange={setPlan} onSave={startProject} />
+        <Planner plan={plan} onChange={setPlan} onSave={startProject} own={own} onOwn={setOwn} />
         <SiteView plan={plan} />
         <Projects projects={projects} onAdd={startProject} onEdit={setDraft} onDelete={deleteProject} onOpen={openProject} />
         {/* On a phone the directory has its own tab */}

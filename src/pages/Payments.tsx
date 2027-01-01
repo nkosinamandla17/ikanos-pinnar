@@ -11,7 +11,8 @@ import { percentOf, sumOf } from "@/lib/commission";
 import { copyText } from "@/lib/copy";
 import { monthOf, showDate, showMonth, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
-import { csv, isOverdue, lateCount, newId, type Payment } from "@/lib/property";
+import { isOverdue, lateCount, newId, type Payment } from "@/lib/property";
+import { saveSheet } from "@/lib/save";
 import { cash } from "@/lib/sales";
 
 const Payments = () => {
@@ -42,7 +43,7 @@ const Payments = () => {
   const remind = async (p: Payment) => {
     const l = leaseOf(p);
     const code = unitOf(l?.unitId)?.code;
-    const text = `Hi ${l?.tenant.split(" ")[0]}, your rent of ${money(p.amount)} for ${unitName(l?.unitId)} was due on ${showDate(p.due)} and hasn't arrived yet.${code ? ` Please use ${code} as the payment reference.` : ""} If you've already paid, please ignore this. If something is wrong, let me know and we can work it out.`;
+    const text = `Hi ${l?.tenant.split(" ")[0]}, your rent of ${money(p.amount)} for ${unitName(l?.unitId)} ${isOverdue(p) ? `was due on ${showDate(p.due)} and hasn't arrived yet` : `is due on ${showDate(p.due)}`}.${code ? ` Please use ${code} as the payment reference.` : ""} If you've already paid, please ignore this. If something is wrong, let me know and we can work it out.`;
     if (await copyText(text, `Reminder copied. Paste it into a message to ${l?.phone || l?.email || l?.tenant}.`)) await update("payments", p.id, { remindedOn: day });
   };
   const exportCsv = () => {
@@ -51,9 +52,7 @@ const Payments = () => {
       ...rows.map((p) => [p.due, "Rent", unitOf(leaseOf(p)?.unitId)?.code ?? "", unitName(leaseOf(p)?.unitId), leaseOf(p)?.tenant ?? "", p.amount, p.paidOn ?? "Not paid"]),
       ...spent.map((e) => [e.date, "Cost", e.code, "", e.label, -e.amount, e.date]),
     ];
-    const url = URL.createObjectURL(new Blob(["\ufeff", csv(lines)], { type: "text/csv" }));
-    Object.assign(document.createElement("a"), { href: url, download: `ikanos-pinnah-${month}.csv` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveSheet(`ikanos-pinnah-${month}`, lines);
   };
   const addExpense = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

@@ -3,15 +3,17 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import ClientBuild from "@/components/ClientBuild";
 import { Balance, Ledger, Stages } from "@/components/Ledger";
 import LiveStatus from "@/components/LiveStatus";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField, Tag } from "@/components/kit";
 import { GUIDES, type CaseId } from "@/data/papers";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { percentOf } from "@/lib/commission";
-import { today } from "@/lib/dates";
+import { showDate, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
-import { BUY_STEPS, PURPOSES, STAGES, cash, total, type ClientAccount, type Purpose } from "@/lib/sales";
+import { BUY_STEPS, PURPOSES, STAGES, cash, total, type ClientAccount, type Entry, type Purpose } from "@/lib/sales";
+import { RESULTS, stageOf, stagesOf } from "@/lib/works";
 
 const REASONS = GUIDES.find((g) => g.id === "change")!.cases!;
 
@@ -89,6 +91,14 @@ const Account = () => {
   // The demo has every client's data, so it shows one client at a time
   const purchases = live ? home.purchases : home.purchases.filter((p) => !account || p.email === account.email);
   const waiting = account ? home.entries.filter((e) => e.accountId === account.id && e.status === "requested") : [];
+  const stages = account ? stagesOf(home, account.id) : [];
+  /** What the money is for, as far as the inspections can tell */
+  const about = (e: Entry) => {
+    const m = stages.find((x) => x.id === e.milestoneId);
+    if (!m) return stages.length ? { hold: false, tone: "warn" as const, tag: "Not for a finished stage", text: "Nobody has inspected this. Ask what you get for it, and how you'll see that it arrived." } : null;
+    const s = stageOf(m, home);
+    return s.open ? { hold: false, tone: "good" as const, tag: "Finished and inspected", text: `${RESULTS[s.latest!.result!]} on ${showDate(s.latest!.day)}, by ${s.latest!.inspector}.${s.latest!.result === "conditional" ? ` To put right: ${s.latest!.notes}` : ""}` } : { hold: true, tone: "bad" as const, tag: "On hold", text: "You can approve it after your objection is closed." };
+  };
   const answer = async (id: string, accept: boolean) => {
     setBusy(true);
     if (await answerSpending(id, accept)) toast(accept ? "Approved. We can pay it now." : "Declined. Nothing will be paid.");
@@ -117,23 +127,24 @@ const Account = () => {
             {waiting.length > 0 && (
               <Section title="Waiting for your approval">
                 <Rows>
-                  {waiting.map((e) => (
+                  {waiting.map((e) => { const a = about(e); return (
                     <Row key={e.id} className="md:grid-cols-[minmax(0,1fr)_auto]">
                       <div>
                         <p className="text-lg"><strong>{cash(total(e))}</strong> for {e.label}</p>
                         <p className="text-muted-foreground">{e.fee ? `${cash(e.amount)} to ${e.detail || "a supplier we'll confirm"}, and our fee of ${cash(e.fee)}` : `To ${e.detail || "a supplier we'll confirm"}`}</p>
                         {e.photo && <img src={e.photo.src} alt={`Quote or photo for ${e.label}`} className="mt-3 max-h-80 rounded-xl" />}
+                        {a && <p className="mt-2 flex flex-wrap items-center gap-2"><Tag tone={a.tone}>{a.tag}</Tag><span>{a.text}</span></p>}
                       </div>
                       <div className="flex gap-2">
                         <Button variant="outline" className="h-11" disabled={busy} aria-label={`Decline ${e.label}`} onClick={() => answer(e.id, false)}>Decline</Button>
-                        <Button className="h-11" disabled={busy} aria-label={`Approve ${e.label}`} onClick={() => answer(e.id, true)}><Check /> Approve</Button>
+                        <Button className="h-11" disabled={busy || a?.hold} aria-label={`Approve ${e.label}`} onClick={() => answer(e.id, true)}><Check /> Approve</Button>
                       </div>
                     </Row>
-                  ))}
+                  ); })}
                 </Rows>
               </Section>
             )}
-            {STAGES[account.purpose].length > 0 && <Section title="Progress"><Stages account={account} /></Section>}
+            {stages.length > 0 ? <ClientBuild key={account.id} account={account} /> : STAGES[account.purpose].length > 0 && <Section title="Progress"><Stages account={account} /></Section>}
             <Ledger account={account} entries={home.entries} action={() => null} />
           </>
         )}

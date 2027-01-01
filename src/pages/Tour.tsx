@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import Choice from "@/components/Choice";
 import { Field, Modal, PageHead, SelectField } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { arSupported } from "@/lib/ar";
 import { money } from "@/lib/plan";
 import { newId } from "@/lib/property";
 import { roomsOf, starter, type TourRoom } from "@/lib/rooms";
 import { CABINETS, FLOORS, FURNITURE, GROUPS, MAX_ITEMS, WALL_PAINTS, decodeTour, encodeTour, findSpot, fits, hasKitchen, intoRoom, type Design, type Item, type Kind, type SharedTour } from "@/lib/tour";
 import { showLength } from "@/lib/units";
 import RoomScene, { type View } from "@/tour/RoomScene";
-import { arSupported, startAr, type ArTool } from "@/tour/ar";
+import { startAr, type ArTool } from "@/tour/ar";
 
 const swatches = <T extends string>(set: Record<T, readonly [string, string]>) =>
   (Object.keys(set) as T[]).map((value) => ({ value, label: set[value][0], swatch: set[value][1] }));

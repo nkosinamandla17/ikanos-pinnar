@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, ChartLine, Gauge, HandCoins, Handshake, House, Landmark, MessageSquare, Percent, Plus, Receipt, Tag as Offer, UserRoundPlus, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { BrickWall, CalendarClock, ChartLine, Gauge, HandCoins, Handshake, House, Landmark, MessageSquare, Percent, Plus, Receipt, Tag as Offer, UserRoundPlus, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Amount, CardIcon, DotCard, LeftOver, dotScale } from "@/components/MoneyCards";
 import Code from "@/components/Code";
@@ -11,7 +11,7 @@ import { money } from "@/lib/plan";
 import { byMonth, isOverdue, leaseFor, leaseStart, recurring, renewalOutlook } from "@/lib/property";
 import { KINDS, codeOfHome, nameOfHome, nameOfTenant, nextRent, todoOf, type Job, type JobKind } from "@/lib/todo";
 
-const ICONS: Record<Job["icon"], LucideIcon> = { rent: Wallet, repair: Wrench, message: MessageSquare, account: Landmark, pay: HandCoins, meter: Gauge, offer: Offer, applicant: UserRoundPlus, company: Handshake, lease: CalendarClock, commission: Percent };
+const ICONS: Record<Job["icon"], LucideIcon> = { rent: Wallet, repair: Wrench, message: MessageSquare, account: Landmark, pay: HandCoins, meter: Gauge, offer: Offer, applicant: UserRoundPlus, company: Handshake, lease: CalendarClock, commission: Percent, build: BrickWall };
 const FIRST = 5;
 
 const card = "flex flex-col rounded-3xl bg-card p-5";

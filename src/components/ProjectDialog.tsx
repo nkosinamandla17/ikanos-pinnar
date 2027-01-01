@@ -4,7 +4,9 @@ import { Modal } from "@/components/kit";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import RangeField from "@/components/RangeField";
-import { money, planCost, statusOf, type Project } from "@/lib/plan";
+import { usePrices } from "@/hooks/use-prices";
+import { planCost } from "@/lib/bill";
+import { money, statusOf, type Project } from "@/lib/plan";
 
 interface ProjectDialogProps {
   project: Project;
@@ -14,6 +16,7 @@ interface ProjectDialogProps {
 }
 
 const ProjectDialog = ({ project, isNew, onSave, onClose }: ProjectDialogProps) => {
+  const [own] = usePrices();
   const [name, setName] = useState(project.name);
   const [location, setLocation] = useState(project.location);
   const [budget, setBudget] = useState(String(project.budget));
@@ -26,7 +29,7 @@ const ProjectDialog = ({ project, isNew, onSave, onClose }: ProjectDialogProps) 
   };
 
   return (
-    <Modal title={isNew ? "Save as project" : "Edit project"} note={`The estimate for this plan is ${money(planCost(project.plan))}.`} onClose={onClose}>
+    <Modal title={isNew ? "Save as project" : "Edit project"} note={`The estimate for this plan is ${money(planCost(project.plan, own))}.`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="project-name">Name</Label>

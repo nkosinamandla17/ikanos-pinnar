@@ -1,0 +1,22 @@
+{
+  "name": "Ikanós Pinnâh",
+  "short_name": "Ikanós Pinnâh",
+  "description": "Buy, rent, plan and build a home in Zimbabwe.",
+  "lang": "en-ZW",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "#f5f5f5",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "House planner", "url": "/planner" },
+    { "name": "House on your stand", "url": "/stand" },
+    { "name": "My account", "url": "/account" }
+  ]
+}

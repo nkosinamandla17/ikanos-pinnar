@@ -42,7 +42,7 @@ const inDays = (n: number) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${
 /** Around the pages of an account, whichever side it is on: a menu on the left, search and the date on top, and the page on a grey panel */
 const AppLayout = () => {
   const { live, user, data, staff } = usePortfolio();
-  const { side, pages, groups, isHere } = useLinks();
+  const { side, pages, extra, groups, isHere } = useLinks();
   const owner = side === "owner";
   const [sheet, setSheet] = useState<"search" | "dates" | null>(null);
   const [dates, setDates] = useState(false);
@@ -57,7 +57,7 @@ const AppLayout = () => {
   const jobs = useMemo(() => todoOf(data, staff, day), [data, staff, day]);
   const coming = useMemo(() => comingUp(data, day), [data, day]);
   const hour = now.getHours();
-  const everyPage = [...groups.flatMap(([, links]) => links), ...pages];
+  const everyPage = [...groups.flatMap(([, links]) => links), ...pages, ...extra];
   const calendar = <><CalendarDays className="h-5 w-5" strokeWidth={1.75} aria-hidden />{coming.length > 0 && daysBetween(day, coming[0].on) <= 7 && <span className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-card bg-flame" />}</>;
   const name = live ? user?.email ?? "Your account" : "Demo";
   const date = (

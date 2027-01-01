@@ -8,7 +8,7 @@ import { PROVIDERS } from "@/data/providers";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { SOURCES, SOURCE_IDS, percentOf, share, sumOf, type Commission as Line, type Job, type Partner, type Source } from "@/lib/commission";
 import { showDate, today } from "@/lib/dates";
-import { csv } from "@/lib/property";
+import { saveSheet } from "@/lib/save";
 import { cash } from "@/lib/sales";
 
 /** Lawyers may not pay commission, so they can't be chosen */
@@ -62,7 +62,8 @@ const AgreementDialog = ({ company, onClose }: { company?: string; onClose: () =
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState(company ?? "");
   const old = data.partners.find((p) => p.id === id);
-  const chosen = COMPANIES.find((p) => p.id === id);
+  const companies = [...data.builders.filter((b) => !PROVIDERS.some((p) => p.id === b.id)).map((b) => ({ id: b.id, name: b.name, category: "builder" as const })), ...COMPANIES];
+  const chosen = companies.find((p) => p.id === id);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -82,7 +83,7 @@ const AgreementDialog = ({ company, onClose }: { company?: string; onClose: () =
           <select id="company" required disabled={!!company} value={id} onChange={(e) => setId(e.target.value)} className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground lg:h-11">
             <option value="">Choose a company</option>
             {old && !chosen && <option value={old.id}>{old.name}</option>}
-            {COMPANIES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {companies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <p className="text-sm text-muted-foreground">Lawyers aren't in this list. Their professional rules don't let them share fees with you.</p>
         </div>
@@ -134,7 +135,7 @@ const Commission = () => {
   const order: Job["status"][] = ["new", "passed", "hired", "closed"];
   const jobs = [...data.jobs].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.created.localeCompare(a.created));
   const partnerOf = (id: string) => data.partners.find((p) => p.id === id && p.active);
-  const nameOf = (id: string) => PROVIDERS.find((p) => p.id === id)?.name ?? data.partners.find((p) => p.id === id)?.name ?? id;
+  const nameOf = (id: string) => PROVIDERS.find((p) => p.id === id)?.name ?? data.partners.find((p) => p.id === id)?.name ?? data.builders.find((b) => b.id === id)?.name ?? id;
   const run = async (work: () => Promise<boolean>) => { setBusy(true); const ok = await work(); setBusy(false); return ok; };
 
   // Until a company has agreed, it isn't told who the customer is
@@ -158,9 +159,7 @@ const Commission = () => {
   const save = () => {
     const rows = [["Date", "From", "Paid by", "For", "Based on (US$)", "Rate (%)", "Commission (US$)", "Status", "Received on"],
       ...lines.map((c) => [c.date, SOURCES[c.source].label, c.payer, c.detail, c.base, c.percent, c.amount, STATUS[c.status], c.settled ?? ""])];
-    const url = URL.createObjectURL(new Blob(["\ufeff", csv(rows)], { type: "text/csv" }));
-    Object.assign(document.createElement("a"), { href: url, download: `ikanos-pinnah-commission-${today()}.csv` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveSheet(`ikanos-pinnah-commission-${today()}`, rows);
   };
 
   return (

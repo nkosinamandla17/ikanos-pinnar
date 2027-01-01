@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { Bookmark, ExternalLink, Mail, Phone, Search, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CheckedTag } from "@/components/BuilderChecks";
 import Choice from "@/components/Choice";
 import Filters from "@/components/Filters";
 import ServiceRequest from "@/components/ServiceRequest";
@@ -16,10 +18,11 @@ const link = "font-semibold underline underline-offset-4";
 const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 /** One company, with its ways of getting in touch. `question` fills in the email. `onRequest` asks for it through us. */
-export const ProviderRow = ({ p, saved, partner = false, onSave, onRequest, question }: { p: Provider; saved?: boolean; partner?: boolean; onSave?: () => void; onRequest?: () => void; question?: { subject: string; body: string } }) => (
+export const ProviderRow = ({ p, saved, partner = false, badge, onSave, onRequest, question }: { p: Provider; saved?: boolean; partner?: boolean; badge?: ReactNode; onSave?: () => void; onRequest?: () => void; question?: { subject: string; body: string } }) => (
   <li className="grid gap-x-8 gap-y-3 border-b border-border py-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_auto] md:items-center">
     <div>
       <h3 className="font-display text-2xl leading-tight">{p.name}</h3>
+      {badge && <p className="my-1">{badge}</p>}
       {partner && <p className="my-1"><Tag tone="good">Partner, pays us commission</Tag></p>}
       <p className="text-muted-foreground">{p.type}, {p.location}</p>
     </div>
@@ -40,9 +43,11 @@ export const ProviderRow = ({ p, saved, partner = false, onSave, onRequest, ques
           <a href={`mailto:${p.email}${question ? `?subject=${encodeURIComponent(question.subject)}&body=${encodeURIComponent(question.body)}` : ""}`} aria-label={`Email ${p.name}`}><Mail /> Email</a>
         </Button>
       )}
-      <Button asChild variant={onRequest ? "outline" : "secondary"} className="h-11">
-        <a href={p.site} target="_blank" rel="noreferrer" aria-label={`${p.name}, website`}><ExternalLink /> Website</a>
-      </Button>
+      {p.site && (
+        <Button asChild variant={onRequest ? "outline" : "secondary"} className="h-11">
+          <a href={p.site} target="_blank" rel="noreferrer" aria-label={`${p.name}, website`}><ExternalLink /> Website</a>
+        </Button>
+      )}
       {onSave && (
         <Button variant="outline" className="h-11 w-11 px-0" aria-pressed={saved} aria-label={`Save ${p.name}`} title={saved ? "Remove from saved" : "Save"} onClick={onSave}>
           <Bookmark className={saved ? "fill-current" : ""} />
@@ -56,12 +61,18 @@ export const ProviderRow = ({ p, saved, partner = false, onSave, onRequest, ques
 const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const { partners } = usePortfolio();
+  const { partners, builders } = usePortfolio();
   const [asking, setAsking] = useState<Provider | null>(null);
   const [saved, setSaved] = useStored<string[]>("ikainos-saved-providers", [], isIds);
 
+  // Builders we work with come first. Those that aren't in our own list of companies have no website here.
+  const all: Provider[] = [
+    ...builders.filter((b) => !PROVIDERS.some((p) => p.id === b.id)).map((b): Provider => ({ id: b.id, category: "builder", name: b.name, type: "Builder", location: b.town, specialties: b.works, why: b.about, site: "", phone: b.phone || undefined })),
+    ...PROVIDERS,
+  ];
+  const badgeOf = (p: Provider) => (p.category === "builder" ? <Link to={`/directory/${p.id}`} className="inline-flex min-h-12 items-center gap-2 lg:min-h-9"><CheckedTag checks={builders.find((b) => b.id === p.id)?.checks} /><span className="text-sm underline underline-offset-4">See the checks<span className="sr-only"> on {p.name}</span></span></Link> : undefined);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = PROVIDERS.filter((p) => {
+  const shown = all.filter((p) => {
     const text = [p.name, p.type, p.location, ...p.specialties].join(" ").toLowerCase();
     const inFilter = filter === "all" || (filter === "saved" ? saved.includes(p.id) : p.category === filter);
     return inFilter && words.every((w) => text.includes(w));
@@ -74,6 +85,9 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
         <Title id="directory-title" className="font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-none">Builders, suppliers, agents and lawyers in Zimbabwe</Title>
         <p className="mt-3 max-w-[68ch] text-lg">
           Established companies, with the reason each one is listed. We don't rate them, and details were last checked on {showDate(PROVIDERS_CHECKED)}.
+        </p>
+        <p className="mt-3 max-w-[68ch] text-muted-foreground">
+          Every builder shows which checks we have done on them ourselves. "Not checked by us" means just that.
         </p>
         <p className="mt-3 max-w-[68ch] text-muted-foreground">
           Send a request here and we pass it on. A company that has agreed to pay us commission when you hire it is marked as a partner. Lawyers never pay us, because their professional rules don't allow it.
@@ -94,7 +108,7 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
 
         {Title === "h1" && <h2 className="sr-only">Listings</h2>}
         <ul className="mt-8 border-t-2 border-secondary" aria-live="polite">
-          {shown.map((p) => <ProviderRow key={p.id} p={p} saved={saved.includes(p.id)} partner={partners.includes(p.id)} onSave={() => toggle(p.id)} onRequest={p.category === "lawyer" ? undefined : () => setAsking(p)} />)}
+          {shown.map((p) => <ProviderRow key={p.id} p={p} saved={saved.includes(p.id)} partner={partners.includes(p.id)} badge={badgeOf(p)} onSave={() => toggle(p.id)} onRequest={p.category === "lawyer" ? undefined : () => setAsking(p)} />)}
           {shown.length === 0 && (
             <li className="flex flex-wrap items-center justify-between gap-4 py-8 text-lg">
               {filter === "saved" && !query ? "Nothing saved yet. Use the bookmark beside a listing to keep it here." : "No listings match your search."}

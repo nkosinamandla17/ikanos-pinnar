@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { FullLogo } from "@/components/Logo";
 import { Main, SkipLink } from "@/components/Main";
 import Navigation from "@/components/Navigation";
@@ -25,6 +25,7 @@ export const SideOnly = ({ side }: { side: Role }) => {
 /** Around the public pages. The management pages have their own, AppLayout. */
 const Layout = () => {
   const { live } = usePortfolio();
+  const { extra } = useLinks();
   const restore = useRestore();
   usePageStart();
 
@@ -37,6 +38,7 @@ const Layout = () => {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-secondary px-6 py-6 text-secondary-foreground sm:px-10">
           <FullLogo className="h-24 w-auto shrink-0" />
           <p className="min-w-60 flex-1">© {new Date().getFullYear()} Ikanós Pinnâh, Zimbabwe. Prices are in US dollars.{!live && " Demo with made-up people and homes, saved in this browser only."}</p>
+          <nav aria-label="More pages"><ul className="flex flex-wrap gap-x-6">{extra.map(([to, label]) => <li key={to}><Link to={to} className="inline-flex min-h-12 items-center underline underline-offset-4">{label}</Link></li>)}</ul></nav>
           {!live && <button type="button" className="min-h-12 underline underline-offset-4" onClick={restore}>Restore sample data</button>}
         </div>
       </footer>

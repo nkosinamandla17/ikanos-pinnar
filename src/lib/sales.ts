@@ -111,6 +111,10 @@ export interface ClientAccount {
   stage: number;
   status: "requested" | "open";
   created: string;
+  /** Who builds it, from the list of builders */
+  builder?: string | null;
+  /** The house, as it is written in its link for the stand */
+  house?: string;
 }
 
 /**
@@ -133,6 +137,8 @@ export interface Entry {
   /** The day it was confirmed or paid */
   settled: string | null;
   photo: Photo | null;
+  /** The finished stage it pays for. Empty for anything else, such as materials bought before the work. */
+  milestoneId?: string | null;
 }
 
 /** What the client's balance changes by */

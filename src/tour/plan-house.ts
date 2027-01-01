@@ -377,6 +377,57 @@ const buildGarden = (areas: Area[], doorways: Doorway[], box: Area, yard: number
   return group;
 };
 
+/** The storeys of a model, up to but not including the roof. `chosen` is the one to look into when `inside` is on. */
+const raiseWalls = (model: PlanModel, { inside, evening }: { inside: boolean; evening: boolean }, shown: Storey[], chosen: Storey) => {
+  const kit = kitOf(model.design, model.wall, model.roof, evening, inside);
+  const parts = collector();
+  // From outside you see a lit room through each window. With the roof off you see the real one.
+  const pane = inside
+    ? new THREE.MeshStandardMaterial({ color: "#cfe0e6", roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+    : new THREE.MeshStandardMaterial({ color: "#5c6a72", roughness: 0.03, metalness: 0.75, emissive: "#ffffff", emissiveMap: interior(), emissiveIntensity: evening ? 1.15 : 0.3 });
+  const { floors } = model;
+  const levels = (inside ? [chosen] : shown).map(({ floor }) => levelOf(floor));
+  const ends = (inside ? [chosen.floor] : floors).flatMap((l) => l.walls.flatMap((w) => [w.a, w.b]));
+  const [xs, zs] = [ends.map((p) => p[0]), ends.map((p) => p[1])];
+  const box: Area = [Math.min(...xs) - 0.4, Math.min(...zs) - 0.4, Math.max(...xs) + 0.4, Math.max(...zs) + 0.4];
+  const upstairs = inside && chosen.f > 0;
+  const ready = levels.map((l, n) => prepare(l, inside ? upstairs : n > 0));
+  const doorways = ready[0].flatMap((r) => r.openings.map((o) => doorwayOf(r, o)));
+  const front = frontOf(frontDoor(doorways), levels[0]);
+  const found = ready.map((list, n) => buildWalls(parts, list, n, kit, front, pane, (x, z) => !!levels[n + 1]?.has(x, z)));
+  const all = { holes: found.flatMap((l) => l.holes), stretches: found.flatMap((l) => l.stretches), rails: found.flatMap((l) => l.rails) };
+  const concrete = scanned("render", { color: "#c9c7c1", roughness: 0.95 });
+  levels.forEach(({ shape }, n) => { for (const a of tilesOf(shape, (i) => shape.d[i] !== 2)) parts.add(concrete, layFeet(lying(a, n * STOREY + BASE - 0.03))); });
+  // A long open edge upstairs gets a railing
+  levels.forEach((l, n) => {
+    if (inside ? !upstairs : !n) return;
+    const wall = ([x, z]: [number, number]) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([p, q]) => l.zone(x + p * 0.8, z + q * 0.8) === "wall");
+    for (const { from, to, out } of ground(l.areas).edges) {
+      const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const at = (s: number): [number, number] => [from[0] + ((to[0] - from[0]) * s) / long, from[1] + ((to[1] - from[1]) * s) / long];
+      let start = -1;
+      for (let s = 0; s <= long + 0.5; s += 0.5) {
+        const [x, z] = at(s);
+        const bare = s <= long && !wall([x - out[0] * 0.3, z - out[1] * 0.3]);
+        if (bare && start < 0) start = s;
+        if (!bare && start >= 0) { if (s - start > 2.5) all.rails.push({ f: n, from: at(start - 0.4), to: at(Math.min(long, s)), bare: true }); start = -1; }
+      }
+    }
+  });
+  return { kit, parts, levels, doorways, front, all, box, upstairs };
+};
+interface Storey { f: number; floor: PlanFloor }
+const storeysOf = (model: PlanModel): Storey[] => model.floors.map((floor, f) => ({ f, floor })).filter(({ floor }) => floor.walls.length);
+
+/** The finished house by itself, without its garden */
+export const raisePlanHouse = (model: PlanModel) => {
+  const shown = storeysOf(model);
+  const { kit, parts, levels, doorways, front, all } = raiseWalls(model, { inside: false, evening: false }, shown, shown[0]);
+  const { group } = buildOutside(levels, model, kit, parts, all, doorways, front);
+  parts.into(group);
+  return group;
+};
+
 export interface PlanHouseView { onReady?: () => void }
 
 /** Shows the house in a canvas. The canvas keeps the shape its box gives it. */
@@ -473,44 +524,10 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
     house = new THREE.Group();
     scene.add(house);
     const { inside, evening } = look;
-    const shown = model.floors.map((floor, f) => ({ f, floor })).filter(({ floor }) => floor.walls.length);
+    const shown = storeysOf(model);
     if (!shown.length) { paper.redraw(); return; }
-    const kit = kitOf(model.design, model.wall, model.roof, evening, inside);
-    const parts = collector();
-    // From outside you see a lit room through each window. With the roof off you see the real one.
-    const pane = inside
-      ? new THREE.MeshStandardMaterial({ color: "#cfe0e6", roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
-      : new THREE.MeshStandardMaterial({ color: "#5c6a72", roughness: 0.03, metalness: 0.75, emissive: "#ffffff", emissiveMap: interior(), emissiveIntensity: evening ? 1.15 : 0.3 });
-    const { floors } = model;
     const chosen = shown.find(({ f }) => f === look.floor) ?? shown[0];
-    const levels = (inside ? [chosen] : shown).map(({ floor }) => levelOf(floor));
-    const ends = (inside ? [chosen.floor] : floors).flatMap((l) => l.walls.flatMap((w) => [w.a, w.b]));
-    const [xs, zs] = [ends.map((p) => p[0]), ends.map((p) => p[1])];
-    const box: Area = [Math.min(...xs) - 0.4, Math.min(...zs) - 0.4, Math.max(...xs) + 0.4, Math.max(...zs) + 0.4];
-    const upstairs = inside && chosen.f > 0;
-    const ready = levels.map((l, n) => prepare(l, inside ? upstairs : n > 0));
-    const doorways = ready[0].flatMap((r) => r.openings.map((o) => doorwayOf(r, o)));
-    const front = frontOf(frontDoor(doorways), levels[0]);
-    const found = ready.map((list, n) => buildWalls(parts, list, n, kit, front, pane, (x, z) => !!levels[n + 1]?.has(x, z)));
-    const all = { holes: found.flatMap((l) => l.holes), stretches: found.flatMap((l) => l.stretches), rails: found.flatMap((l) => l.rails) };
-    const concrete = scanned("render", { color: "#c9c7c1", roughness: 0.95 });
-    levels.forEach(({ shape }, n) => { for (const a of tilesOf(shape, (i) => shape.d[i] !== 2)) parts.add(concrete, layFeet(lying(a, n * STOREY + BASE - 0.03))); });
-    // A long open edge upstairs gets a railing
-    levels.forEach((l, n) => {
-      if (inside ? !upstairs : !n) return;
-      const wall = ([x, z]: [number, number]) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([p, q]) => l.zone(x + p * 0.8, z + q * 0.8) === "wall");
-      for (const { from, to, out } of ground(l.areas).edges) {
-        const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const at = (s: number): [number, number] => [from[0] + ((to[0] - from[0]) * s) / long, from[1] + ((to[1] - from[1]) * s) / long];
-        let start = -1;
-        for (let s = 0; s <= long + 0.5; s += 0.5) {
-          const [x, z] = at(s);
-          const bare = s <= long && !wall([x - out[0] * 0.3, z - out[1] * 0.3]);
-          if (bare && start < 0) start = s;
-          if (!bare && start >= 0) { if (s - start > 2.5) all.rails.push({ f: n, from: at(start - 0.4), to: at(Math.min(long, s)), bare: true }); start = -1; }
-        }
-      }
-    });
+    const { kit, parts, levels, doorways, front, all, box, upstairs } = raiseWalls(model, look, shown, chosen);
     const [{ shape, ids, rooms }] = levels;
     names = [];
     if (inside) {

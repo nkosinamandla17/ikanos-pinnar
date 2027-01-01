@@ -3,6 +3,7 @@ import { withHistory } from "@/lib/commission";
 import { withRent, type Lease, type Portfolio, type RoomKind, type Ticket, type Unit } from "@/lib/property";
 import { BUY_STEPS, type CheckId, type Checks, type Entry, type Sale } from "@/lib/sales";
 import { toFeet, toSquareFeet } from "@/lib/units";
+import type { Inspection, Milestone, SiteUpdate } from "@/lib/works";
 
 const unit = (id: string, code: string, name: string, address: string, beds: number, baths: number, area: number, rent: number, w: number, d: number, more: [RoomKind, number, number][]): Unit =>
   ({ id, code, name, address, beds, baths, sqft: toSquareFeet(area), rent, room: { w: toFeet(w), d: toFeet(d), h: toFeet(2.75), more: more.map(([kind, x, y]) => ({ kind, w: toFeet(x), d: toFeet(y) })) }, listed: true });
@@ -25,6 +26,16 @@ export const samplePortfolio = (day = today()): Portfolio => {
     ({ ...house(id, name, address, price, 0, 0, 0, land, tenure, about, checks), kind: "stand" });
   const entry = (id: string, accountId: string, kind: Entry["kind"], daysAgo: number, amount: number, label: string, detail: string, status: Entry["status"], fee = 0): Entry =>
     ({ id, accountId, kind, label, detail, amount, fee, date: addDays(day, -daysAgo), status, settled: status === "confirmed" || status === "paid" ? addDays(day, 1 - daysAgo) : null, photo: null });
+  const at = (daysAgo: number, time: string) => new Date(`${addDays(day, -daysAgo)}T${time}:00`).toISOString();
+  /** Days from today: when it is due, when the client agreed, when it was finished */
+  const stage = (step: number, name: string, budget: number, due: number, agreed: number | null, ready: number | null, deliverable: string, evidence: string): Milestone =>
+    ({ id: `s-${step}`, accountId: "c1", step, name, deliverable, evidence, due: addDays(day, due), budget, agreed: agreed === null ? null : addDays(day, agreed), ready: ready === null ? null : addDays(day, ready) });
+  const inspected = (id: string, milestoneId: string, daysAgo: number, rest: Partial<Inspection>): Inspection => ({
+    id, milestoneId, inspector: "Sample Inspector", papers: "Made-up civil engineer", day: addDays(day, -daysAgo), second: false, result: "pass", recorded: at(daysAgo, "15:20"),
+    compared: { walls: "yes", openings: "yes", levels: "yes" }, measured: "", notes: "", photos: [], ...rest,
+  });
+  const update = (daysAgo: number, time: string, workers: number, note: string, materials: string, photos: string[] = []): SiteUpdate =>
+    ({ id: `d-${daysAgo}`, accountId: "c1", at: at(daysAgo, time), note, workers, materials, video: "", photos, spot: photos.length ? { lat: -17.8897, lng: 31.2447, within: 12 } : null });
   const base: Portfolio = {
     units: [
       unit("u1", "MSA-4K7P", "Msasa 101", "12 Msasa Avenue, Avondale, Harare", 1, 1, 60, 480, 4.9, 4.3, [["bedroom", 3.9, 3.5], ["bathroom", 2.4, 2.4]]),
@@ -83,7 +94,7 @@ export const samplePortfolio = (day = today()): Portfolio => {
       { id: "p2", saleId: "s4", name: "Tawanda Shumba", email: "tawanda@example.com", phone: "+263 00 000 0000", amount: 13500, funding: "cash", message: "", created: addDays(day, -62), status: "accepted", done: BUY_STEPS.map(([s]) => s) },
     ],
     accounts: [
-      { id: "c1", client: "Tariro Moyo", email: "tariro@example.com", country: "United Kingdom", purpose: "build", title: "Three-bedroom house", place: "Ruwa", budget: 48000, stage: 2, status: "open", created: addDays(day, -150) },
+      { id: "c1", client: "Tariro Moyo", email: "tariro@example.com", country: "United Kingdom", purpose: "build", title: "Three-bedroom house", place: "Ruwa", budget: 48000, stage: 2, status: "open", created: addDays(day, -150), builder: "sample-builder", house: "p.house.1350.900.1.hip.tiles.clay.render.premium" },
       { id: "c2", client: "Sipho Khumalo", email: "sipho@example.com", country: "South Africa", purpose: "manage", title: "Mukwa House", place: "Hillside, Bulawayo", budget: 0, stage: 0, status: "open", created: addDays(day, -300) },
       { id: "c3", client: "Ruvimbo Chari", email: "ruvimbo@example.com", country: "Australia", purpose: "build", title: "Two-bedroom cottage", place: "Marondera", budget: 25000, stage: 0, status: "requested", created: addDays(day, -1) },
       { id: "c4", client: "Nyasha Mapfumo", email: "nyasha@example.com", country: "Canada", purpose: "transfer", title: "Family home (inheritance)", place: "Mabelreign, Harare", budget: 0, stage: 2, status: "open", created: addDays(day, -70) },
@@ -91,10 +102,10 @@ export const samplePortfolio = (day = today()): Portfolio => {
     entries: [
       entry("n1", "c1", "in", 140, 12000, "Deposit", "Bank transfer", "confirmed"),
       entry("n2", "c1", "out", 128, 1450, "Plans and council fees", "Architect and council", "paid"),
-      entry("n3", "c1", "out", 95, 6800, "Foundation and slab", "Building contractor", "paid", 340),
+      { ...entry("n3", "c1", "out", 95, 6800, "Foundation and floor slab", "Sample Builders", "paid", 340), milestoneId: "s-1" },
       entry("n4", "c1", "in", 60, 10000, "Deposit", "Bank transfer", "confirmed"),
       entry("n5", "c1", "out", 41, 4275.5, "Bricks and cement", "Building supplier", "paid", 213.78),
-      entry("n6", "c1", "out", 6, 3900, "Bricklayers, to window height", "Building contractor", "approved", 195),
+      { ...entry("n6", "c1", "out", 5, 3900, "Walls to window height", "Sample Builders", "approved", 195), milestoneId: "s-2" },
       entry("n7", "c1", "out", 2, 2350, "Roof trusses, deposit", "Truss supplier", "requested", 117.5),
       entry("n8", "c1", "in", 1, 5000, "Deposit", "Bank transfer", "reported"),
       entry("n9", "c2", "in", 24, 870, "Rent collected", "This month's rent", "confirmed"),
@@ -116,6 +127,28 @@ export const samplePortfolio = (day = today()): Portfolio => {
       { id: "j3", providerId: "sample-builder", name: "Simba Mutasa", email: "simba@example.com", phone: "+44 0000 000000", place: "Marondera", need: "Foundation and slab for a two-bedroom cottage.", created: addDays(day, -25), status: "hired", price: 6200 },
     ],
     commissions: [],
+    milestones: [
+      stage(1, "Foundation and floor slab", 6800, -98, -125, -99, "Trenches, footings, foundation walls and a level floor slab.", "Photos before the concrete, every side measured, and the slab's level at the four corners."),
+      stage(2, "Walls to window height", 3900, -8, -125, -8, "Inside and outside walls up to the window sills.", "Walls compared with the plan on the stand."),
+      stage(3, "Walls to wall plate", 4300, 4, -125, -1, "Walls up to roof height, with lintels and every door and window opening in place.", "Walls and openings compared with the plan on the stand, and the corners checked with a level."),
+      stage(4, "Roof", 9600, 39, -125, null, "Trusses tied down, tiles on, and ridges and gutters fitted.", "Photos of the trusses and how they are tied down, and the truss maker's certificate."),
+      stage(5, "Windows, plaster, wiring and pipes", 10500, 84, -125, null, "Windows and outside doors in, walls plastered, and wiring and pipes in the walls.", "Pipes tested under pressure, photos of the wiring before the plaster, and the electrician's certificate."),
+      stage(6, "Finishes and handover", 7100, 126, null, null, "Tiles, ceilings, paint, kitchen, bathroom and inside doors done, and the stand cleared.", "A walk through every room, and the council's occupation certificate."),
+    ],
+    inspections: [
+      inspected("i-2", "s-2", 6, { result: "conditional", compared: { walls: "yes", openings: "no", levels: "yes" }, measured: "Front wall 13.52 m, plan 13.50 m. Kitchen window opening 1.45 m, plan 1.50 m.", notes: "The kitchen window opening is 5 cm too narrow. Widen it before the lintel goes in.", photos: ["sample-2"] }),
+      inspected("i-1", "s-1", 97, { measured: "Front 13.51 m, side 9.01 m, corner to corner 16.24 m both ways. Slab level within 8 mm.", photos: ["sample-1"] }),
+    ],
+    objections: [],
+    updates: [
+      update(1, "16:10", 6, "Last courses under the roof laid. The builder says the walls are finished.", "900 bricks, 11 bags of cement", ["sample-3"]),
+      update(3, "15:45", 6, "Lintels over all the windows and the front door.", "9 lintels, 6 bags of cement"),
+      update(4, "16:20", 5, "Kitchen window opening widened to 1.5 m, as the inspector asked.", "2 bags of cement"),
+      update(9, "16:05", 5, "Walls at window height on all four sides.", "2,100 bricks, 19 bags of cement", ["sample-2"]),
+    ],
+    builders: [
+      { id: "sample-builder", name: "Sample Builders", town: "Harare", about: "A made-up builder, to show what a checked one looks like.", phone: "", works: ["Three-bedroom house in Ruwa, finished 2025", "Boundary wall and gate in Marondera, finished 2026"], checks: Object.fromEntries(["identity", "company", "references", "work", "body"].map((id) => [id, { on: addDays(day, -40) }])), listed: true },
+    ],
     expenses: Array.from({ length: 6 }, (_, i) => addMonths(first, -i)).flatMap((date, i) => [
       { id: `e-ins-${i}`, date, label: "Insurance", amount: 180 },
       { id: `e-tax-${i}`, date, label: "Council rates and water", amount: 520 },

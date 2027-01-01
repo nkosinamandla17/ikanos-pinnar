@@ -16,6 +16,8 @@ const PUBLIC: Record<string, [title: string, description: string]> = {
   "/lawyers": ["Property lawyers in Zimbabwe", "Find Zimbabwean law firms that handle property, title deeds and transfers. Prepare your question, then contact the firm directly."],
   "/planner": ["House planner and building costs", "Plan a house for your stand in Zimbabwe. Choose the size and rooms, see it in 3D and get an estimate of what it costs to build."],
   "/floor-plan": ["Floor plan to 3D house, free", "Upload a picture or PDF of your floor plan, with one floor or up to three. See it as a 3D house, choose a modern design, and get a cost in US dollars."],
+  "/stand": ["See your house on your stand, full size", "Stand on your plot in Zimbabwe, point your phone at the ground and see your house there at full size. Send the link to family at the stand. No app needed."],
+  "/build": ["Build a house in Zimbabwe from abroad", "Pay for your house stage by stage. Every stage is inspected by someone who isn't the builder, and nothing is paid until you say yes."],
   "/directory": ["Builders and agents in Zimbabwe", "Established builders, building suppliers, estate agents and property lawyers in Zimbabwe, with phone numbers and websites."],
   "/news": ["Zimbabwe property news", "News and videos on title deeds, stands, building rules and property in Zimbabwe, in short summaries that link to the original."],
 };
@@ -24,7 +26,7 @@ export const PUBLIC_PATHS = Object.keys(PUBLIC);
 const PRIVATE: Record<string, string> = {
   login: "Sign in", buy: "Property for sale", news: "Property news", tour: "3D tour",
   join: "Your invitation", overview: "Dashboard", units: "Homes and tenants", applications: "Applicants", maintenance: "Repairs", payments: "Rent and costs", messages: "Messages",
-  sales: "Property for sale", funds: "Clients' money", commission: "Commission", account: "My account", tenant: "My home", "tenant/rent": "Rent", "tenant/repairs": "Repairs", "tenant/messages": "Messages",
+  directory: "Builder", builds: "Building work", builders: "Builders", sales: "Property for sale", funds: "Clients' money", commission: "Commission", account: "My account", tenant: "My home", "tenant/rent": "Rent", "tenant/repairs": "Repairs", "tenant/messages": "Messages",
 };
 /** Shown when someone sends the link on WhatsApp or by email */
 const INVITED = "Your property owner invited you to your home on Ikanós Pinnâh. See your rent, report repairs and write to them.";

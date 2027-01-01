@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { samplePortfolio } from "@/data/seed";
 import { useSectionHead } from "@/hooks/use-page-head";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { swapPictures } from "@/lib/pictures";
 
 /** Names the page and starts it at the top */
 export const usePageStart = () => {
@@ -25,7 +26,8 @@ export const usePageStart = () => {
 export const useRestore = () => {
   const { data, replace } = usePortfolio();
   return () => {
+    const photos = swapPictures();
     replace(samplePortfolio());
-    toast("Sample data restored.", { action: { label: "Undo", onClick: () => replace(data) } });
+    toast("Sample data restored.", { action: { label: "Undo", onClick: () => { swapPictures(photos); replace(data); } } });
   };
 };

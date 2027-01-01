@@ -8,14 +8,6 @@ import { buildRoom, openLights, shadowFloor } from "./models";
 const FOOT = 0.3048; // WebXR works in metres
 export type ArTool = Kind | "measure" | "model";
 
-export const arSupported = async () => {
-  try {
-    return (await navigator.xr?.isSessionSupported("immersive-ar")) ?? false;
-  } catch {
-    return false;
-  }
-};
-
 interface ArOptions {
   overlay: HTMLElement;
   room: Room;

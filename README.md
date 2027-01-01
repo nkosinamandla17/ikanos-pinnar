@@ -1,6 +1,8 @@
 # Ikanós Pinnâh
 
-Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: a side for property owners (homes, leases, applications, repairs, rent, messages), a separate side for tenants, sales, client funds, a house planner, and a page that turns an uploaded floor plan, with up to three floors, into a 3D house in one of ten modern designs. Both houses can have any of 16 roof shapes, such as a hip, a butterfly or a planted flat roof.
+Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: a side for property owners (homes, leases, applications, repairs, rent, messages), a separate side for tenants, sales, client funds, a house planner, and a page that turns an uploaded floor plan, with up to three floors, into a 3D house in one of ten modern designs. Both houses can have any of 16 roof shapes, such as a hip, a butterfly or a planted flat roof. Each comes with a list of materials priced in US dollars, and can be seen full size on the stand through a phone.
+
+Clients who build from abroad agree to each stage first, follow the work in a site diary, see every inspection, and approve each payment (`/build` explains it to visitors).
 
 Property owners and tenants have separate sides, each with its own menu and pages (`src/lib/role.ts`). A tenant gets in through an invitation link from the owner. Every property has its own code, such as `MSA-4K7P`, which is shown beside its name, found by every search box, and used by tenants as their payment reference.
 
@@ -15,7 +17,7 @@ Without a database connected, the app runs as a **demo**: made-up data, no login
 ### 1. Database and logins (Supabase)
 
 1. Create an account and a new project at https://supabase.com. Pick the region nearest your tenants.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql` and last `supabase/realtime.sql`, in that order. The app needs the first four. The last makes changes show at once, instead of within 20 seconds. If you ran the others before `invitations.sql` existed, run it now and then `realtime.sql` again. Homes you already have get a code, and tenants who already had access keep it.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql`, `supabase/building.sql` and last `supabase/realtime.sql`, in that order. The app needs the first five. The last makes changes show at once, instead of within 20 seconds. If you ran the others before `invitations.sql` or `building.sql` existed, run the missing ones now and then `realtime.sql` again. Homes you already have get a code, and tenants who already had access keep it.
 3. Under **Authentication**, keep **Confirm email** switched on. Clients are matched to their account by confirmed email, so turning it off would let anyone claim one. Joining a home needs a confirmed email too.
 4. Copy `.env.example` to `.env.local`. Fill in the project URL and the **publishable** (anon) key from the project's API settings. Never use the secret or service_role key.
 5. Restart `npm run dev`, create your account, and add your first unit.
@@ -67,8 +69,26 @@ Before you invite real tenants:
 - The app records money. It doesn't receive, store or send any. The money has to sit in a real bank account.
 - Holding other people's money is regulated. Ask a Zimbabwean lawyer and the Estate Agents Council about registration, a separate trust account and audits before you accept any.
 - Compare the "held for clients" total on the Client funds page with the trust account's bank statement regularly.
+- Until you fill in `src/data/money.ts`, the site says that no bank or payment company is named yet. Once an agreement is signed, put the name, the account and the licence there. Choose `escrow` only for a company licensed to hold money for others.
 
-### 5. Before charging commission
+### 5. Before taking on a build
+
+1. On **Builders**, add the builder and record each check with its date: the owner's ID, the company's registration, calls to past clients, a visit to finished work, and membership of a builders' association. Visitors see "Not checked by us" until the first one, then how many of the five are done. A check runs out after a year (`BUILDER_DAYS` in `src/lib/works.ts`).
+2. On **Building work**, choose the client and the builder, and add the stages. **Add the usual stages** makes six to start from. Every stage needs what will be finished, a date, a budget and what has to be shown before it is paid.
+3. The client agrees to each stage in their own account. If you change a stage, they are asked again.
+4. When the builder says a stage is finished, book an inspector who doesn't work for the builder, and record the result with photos and measurements.
+5. Ask for the money under **Clients' money**, and choose the stage it pays for.
+
+Money can only be asked for a stage that was agreed to and passed its inspection, and never more than its budget. Anything else, such as a deposit for roof trusses, is marked for the client as money that nobody has inspected.
+
+Settle these first, because `/build` promises them to clients:
+
+- You choose the inspector and you pay them, not the builder. Agree a fee with one or more registered engineers, architects or inspectors, and give clients their registration number.
+- A client has 7 days to object (`OBJECT_DAYS` in `src/lib/works.ts`, and the same number in `supabase/building.sql`). You then send a different inspector, and after that the client and the builder choose a mediator. Have a lawyer put this in the contract.
+- Photos are kept in the database, each up to about half a megabyte. Watch the size limit of your Supabase plan.
+- Plans and prices from the site are preliminary. An architect registered in Zimbabwe has to sign the plan, and the council has to approve it.
+
+### 6. Before charging commission
 
 The Commission page (staff only) works out what the company is owed. The database adds each line itself, at the rate of that day, when:
 
@@ -94,10 +114,10 @@ Settle these before you charge anyone:
 - Someone who both owns and rents uses one account, and moves between the two sides from the account menu.
 - **Anyone with an unused invitation link** sees the home's name and code, the tenant's name and the last day it works. After that, nothing.
 - **Staff** share property for sale, offers and client accounts. They can ask to spend a client's money, but not approve it. They also see all commission, including the unit, month and amount of rent other owners record.
-- **Clients** see their own accounts and offers. Only they can approve spending. Payments can't be more than the money held, and lines can't be edited or deleted.
-- **Visitors** see advertised homes and property for sale, and can apply, make an offer or ask for a company. They see which companies pay commission, but not how much.
+- **Clients** see their own accounts and offers, with the stages, inspections, diary and photos of their own build. Only they can agree to a stage, close an objection and approve spending. Payments can't be more than the money held, and lines can't be edited or deleted.
+- **Visitors** see advertised homes and property for sale, and can apply, make an offer or ask for a company. They see which companies pay commission, but not how much, and which checks you did on a builder. They never see a client's build.
 
-The database enforces this, not just the pages. See the top of `supabase/schema.sql`, `supabase/sales-and-accounts.sql`, `supabase/commission.sql` and `supabase/invitations.sql`.
+The database enforces this, not just the pages. See the top of `supabase/schema.sql`, `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql` and `supabase/building.sql`.
 
 ## Where things are
 
@@ -114,11 +134,28 @@ The database enforces this, not just the pages. See the top of `supabase/schema.
 - `src/lib/sales.ts`: property checks, buying steps and client balances
 - `src/lib/commission.ts`: what earns commission. `supabase/commission.sql` does the same for the real database, so change both
 - `src/pages/FloorPlan.tsx`: turns an uploaded floor plan into a 3D house. `src/lib/read-plan.ts` finds the walls, doors and windows, `src/lib/open-plan.ts` opens pictures and PDFs and finds every floor on a sheet, `src/components/PlanSheet.tsx` lets people say which floor is which, and `src/tour/plan-house.ts` builds the house. The designs are listed in `src/lib/design.ts` and drawn by `src/tour/facade.ts`; their pictures are in `public/designs/`. Everything happens in the visitor's browser. The files in `public/pdf/` come from pdf.js, so copy them again when it is updated
-- `src/lib/plan.ts`: house planner build costs in US dollars per square metre
+- `src/lib/prices.ts`: the price of every material in US dollars, with the shop or website and the day it was seen. Check them every month or two: change the price and its day together. `src/lib/bill.ts` works out how much of each a house needs, and how far the real cost may be off
+- `src/lib/works.ts`: the rules for stages, inspections, objections and builder checks. `supabase/building.sql` does the same for the real database, so change both
+- `src/data/money.ts`: who holds clients' money. Every page that speaks about it reads this file
+- `src/pages/Stand.tsx`, `src/tour/stand-ar.ts` and `src/tour/quick-look.ts`: the house full size on the stand, for Android and for iPhone. `src/lib/share-house.ts` puts the whole house in the link, so nothing is stored
+- `public/sw.js`: keeps the site usable without internet. `scripts/prerender.mjs` tells it which files to keep. It never touches accounts or payments
+- `src/lib/early.ts`: on a slow phone, a button pressed before the page's code has arrived is pressed again once it works
+
+### Taking the offline part away
+
+Deleting `public/sw.js` isn't enough, because phones keep the old one. Publish a `public/sw.js` with only these lines, and remove the part about `serviceWorker` from `src/main.tsx`:
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil((async () => {
+  for (const name of await caches.keys()) await caches.delete(name);
+  await self.registration.unregister();
+})()));
+```
 
 ## Not included yet
 
-Card payments, bank transfers, emailed notices (owners send invitation links themselves), photos of property for sale, legally binding e-signatures and real sensors. Scores and the assistant use written rules, not trained models. House planner projects are saved in the browser, not in the account. Tracked AR needs an Android phone with Chrome.
+Card payments, bank transfers, emailed notices (people send invitation links and weekly summaries themselves), uploaded videos (the site diary takes links), photos of property for sale, legally binding e-signatures and real sensors. Scores and the assistant use written rules, not trained models. House planner projects are saved in the browser, not in the account. Tracked AR needs an Android phone with Chrome. An iPhone shows the house on the stand in its own viewer, where the house is placed by hand.
 
 ---
 

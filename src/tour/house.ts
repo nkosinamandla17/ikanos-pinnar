@@ -259,6 +259,13 @@ const buildRoof = (plan: Plan, shape: RoofShape, wall: THREE.Material, evening: 
   return group;
 };
 
+/** The planned house by itself, without its garden */
+export const raiseHouse = (plan: Plan, evening = false) => {
+  const roof = roofOf(plan);
+  const { group, wall, ...layout } = buildWalls(plan, roof, evening);
+  return { house: new THREE.Group().add(group, buildRoof(plan, roof, wall, evening, layout)), roof, layout };
+};
+
 let leafPicture: THREE.CanvasTexture | undefined;
 /** The outline of a small spray of leaves: white shows, black is cut away */
 const leaves = () => {
@@ -615,10 +622,9 @@ export const createHouse = (canvas: HTMLCanvasElement, { plot, dimensions, eveni
       plan = next;
       scene.remove(house);
       dispose(house);
-      roof = roofOf(plan);
-      const { group, wall, ...layout } = buildWalls(plan, roof, evening);
-      house = new THREE.Group().add(group, buildRoof(plan, roof, wall, evening, layout));
-      if (plot) house.add(buildPlot(plan, layout));
+      const made = raiseHouse(plan, evening);
+      ({ house, roof } = made);
+      if (plot) house.add(buildPlot(plan, made.layout));
       scene.add(house);
       frame();
       canvas.style.aspectRatio = String(aspect);

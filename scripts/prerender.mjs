@@ -1,6 +1,6 @@
 // Runs after `vite build`. Writes each public page as finished HTML, so it shows before any code runs
 // and search engines and link previews can read it. Also writes 404.html, app.html and the sitemap.
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -59,5 +59,18 @@ await write("app.html", { ...shell, path: "" }, [], ""); // one file for many ad
 
 const urls = list.filter((p) => p.head.index).map((p) => `  <url><loc>${SITE_URL}${p.path}</loc>${p.changed ? `<lastmod>${p.changed}</lastmod>` : ""}</url>`);
 await writeFile(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
+// What a phone keeps for use without internet: these pages with the code they start with, and nothing heavy.
+// A page's 3D parts and pictures are kept once someone has used them.
+const OFFLINE = ["/", "/planner", "/papers", "/floor-plan", "/stand", "/build"];
+const entry = Object.values(manifest).find((m) => m.isEntry);
+const code = new Set([entry.file, ...(entry.css ?? []), font.slice(1)]);
+for (const p of list) if (OFFLINE.includes(p.path) && p.source) for (const k of chunks(pageKey(p.source))) { code.add(manifest[k].file); (manifest[k].css ?? []).forEach((f) => code.add(f)); }
+const worker = await readFile(join(out, "sw.js"), "utf8");
+const lists = { core: ["/app.html", ...OFFLINE, ...[...code].map((f) => `/${f}`)], code: (await readdir(join(out, "assets"))).map((f) => `/assets/${f}`) };
+await writeFile(join(out, "sw.js"), Object.entries(lists).reduce((text, [name, files]) => {
+  if (!text.includes(`/*${name}*/[]`)) throw new Error(`sw.js has no list for ${name}`);
+  return text.replace(`/*${name}*/[]`, () => JSON.stringify(files));
+}, worker));
+
 await rm(join(out, ".vite/manifest.json"));
 console.log(`Built ${list.length} pages and a sitemap with ${urls.length} addresses.`);
