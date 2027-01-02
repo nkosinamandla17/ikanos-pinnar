@@ -3,12 +3,10 @@ import { Camera, X } from "lucide-react";
 import { toast } from "sonner";
 import { readPhoto } from "@/components/TicketDialog";
 
-const MOST = 6;
-
 /** Several photos for one note. `live` opens the camera at once on a phone, so the photo is of this moment. */
-const PhotoPicker = ({ photos, onChange, label, live = false }: { photos: string[]; onChange: (photos: string[]) => void; label: string; live?: boolean }) => {
+const PhotoPicker = ({ photos, onChange, label, live = false, most = 6 }: { photos: string[]; onChange: (photos: string[]) => void; label: string; live?: boolean; most?: number }) => {
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.target.files ?? [])].slice(0, MOST - photos.length);
+    const files = [...(e.target.files ?? [])].slice(0, most - photos.length);
     e.target.value = "";
     try {
       onChange([...photos, ...await Promise.all(files.map(readPhoto))]);
@@ -28,7 +26,7 @@ const PhotoPicker = ({ photos, onChange, label, live = false }: { photos: string
           ))}
         </ul>
       )}
-      {photos.length < MOST && (
+      {photos.length < most && (
         <label className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-md border border-input px-4 text-sm font-medium hover:bg-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 lg:h-11">
           <Camera className="h-4 w-4" aria-hidden /> {photos.length ? "Add another photo" : label}
           <input type="file" accept="image/*" multiple={!live} {...(live ? { capture: "environment" as const } : {})} className="sr-only" onChange={pick} />

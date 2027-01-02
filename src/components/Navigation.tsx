@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { LogoTile } from "@/components/Logo";
 import SideSwitch from "@/components/SideSwitch";
 import { Modal } from "@/components/kit";
-import { ICONS, useLinks, useSignOut } from "@/hooks/use-links";
+import { useLinks, useSignOut } from "@/hooks/use-links";
 import { usePortfolio } from "@/hooks/use-portfolio";
 
 const tab = "flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-medium -outline-offset-2 text-muted-foreground aria-[current]:font-bold aria-[current]:text-foreground aria-[current]:shadow-[inset_0_3px_0_hsl(var(--foreground))]";
@@ -20,7 +20,7 @@ const showEnd = (el: HTMLElement | null) => { const box = el?.closest("[role=dia
 /** The menu at the top of the public pages, and the tabs at the bottom of every page on a phone */
 const Navigation = ({ app = false }: { app?: boolean }) => {
   const { live, user } = usePortfolio();
-  const { pages, extra, groups, tabs, account, isHere } = useLinks();
+  const { pages, extra, groups, tabs, account, isHere, iconOf } = useLinks();
   const [open, setOpen] = useState(false);
   const signOut = useSignOut();
 
@@ -49,7 +49,7 @@ const Navigation = ({ app = false }: { app?: boolean }) => {
       <nav aria-label="Tabs" className="tabs lg:hidden">
         <ul className="mx-auto flex h-full max-w-xl">
           {tabList.map(([to, label]) => {
-            const Icon = ICONS[to];
+            const Icon = iconOf(to);
             return <li key={to} className="flex-1"><Link to={to} aria-current={isHere(to) ? "page" : undefined} className={tab}><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden />{label}</Link></li>;
           })}
           {more.length > 0 && <li className="flex-1"><button type="button" aria-haspopup="dialog" aria-current={more.some(([to]) => isHere(to)) ? "true" : undefined} onClick={() => setOpen(true)} className={tab}><Ellipsis className="h-6 w-6" strokeWidth={1.75} aria-hidden />More</button></li>}
@@ -68,7 +68,7 @@ const Navigation = ({ app = false }: { app?: boolean }) => {
               {lists.length > 1 && <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{title}</h3>}
               <ul className="grid grid-cols-3 gap-2">
                 {links.map(([to, label]) => {
-                  const Icon = ICONS[to];
+                  const Icon = iconOf(to);
                   return <li key={to}><Link to={to} onClick={() => setOpen(false)} aria-current={isHere(to) ? "page" : undefined} className={tile}><Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />{label}</Link></li>;
                 })}
               </ul>

@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Message } from "@/lib/property";
 
-interface ThreadProps { messages: Message[]; me: Message["sender"]; to: string; /** Fills a phone's screen */ tall?: boolean; onSend: (body: string) => Promise<boolean> }
+interface ThreadProps { messages: Message[]; me: Message["sender"]; to: string; /** Fills a phone's screen */ tall?: boolean; /** The beginning of a message, to finish */ start?: string; onSend: (body: string) => Promise<boolean> }
 
-const Thread = ({ messages, me, to, tall, onSend }: ThreadProps) => {
-  const [text, setText] = useState("");
+const Thread = ({ messages, me, to, tall, start = "", onSend }: ThreadProps) => {
+  const [text, setText] = useState(start);
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [messages.length]);

@@ -9,18 +9,19 @@ import SideSwitch from "@/components/SideSwitch";
 import { Modal } from "@/components/kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFind } from "@/hooks/use-arrival";
-import { ICONS, useLinks, useSignOut } from "@/hooks/use-links";
+import { useLinks, useSignOut } from "@/hooks/use-links";
 import { usePageStart, useRestore } from "@/hooks/use-page-start";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { daysBetween, showDate, today } from "@/lib/dates";
 import { NAMES } from "@/lib/role";
 import { comingUp, todoOf } from "@/lib/todo";
+import { TRADES, tradePeople } from "@/lib/trades";
 
 /** For what sits at the top, except on an upright phone, where the bar at the bottom has it */
 const TOP = "[@media(max-width:767px)_and_(min-height:501px)]:hidden";
 const round = "grid h-12 w-12 shrink-0 place-items-center rounded-full";
 const link = "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-xs font-medium leading-tight hover:bg-foreground/5 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground xl:min-h-10 xl:flex-row xl:justify-start xl:gap-3 xl:rounded-full xl:px-4 xl:text-left xl:text-[15px]";
-const FOR = { owner: "For property owners", tenant: "For tenants", client: "For building from abroad" };
+const FOR = { owner: "For property owners", tenant: "For tenants", client: "For building from abroad", trade: "For service providers" };
 
 /** The next dates to know about */
 const Coming = ({ coming, day, onGo }: { coming: ReturnType<typeof comingUp>; day: string; onGo: () => void }) => coming.length ? (
@@ -42,7 +43,7 @@ const inDays = (n: number) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${
 /** Around the pages of an account, whichever side it is on: a menu on the left, search and the date on top, and the page on a grey panel */
 const AppLayout = () => {
   const { live, user, data, staff } = usePortfolio();
-  const { side, pages, extra, groups, isHere } = useLinks();
+  const { side, trade, pages, extra, groups, isHere, iconOf } = useLinks();
   const owner = side === "owner";
   const [sheet, setSheet] = useState<"search" | "dates" | null>(null);
   const [dates, setDates] = useState(false);
@@ -74,7 +75,7 @@ const AppLayout = () => {
         <div className="flex items-center gap-2 px-4 py-2 sm:px-8 lg:h-[4.5rem] lg:gap-3 lg:px-5">
           <Link to="/" className="mr-auto flex min-h-12 items-center gap-2.5">
             <LogoTile className="h-12 w-12 shrink-0" />
-            <span className="leading-tight"><span className="block text-lg font-bold max-[359px]:text-[15px]">Ikanós Pinnâh</span><span className="block text-sm text-muted-foreground">{FOR[side]}</span></span>
+            <span className="leading-tight"><span className="block text-lg font-bold max-[359px]:text-[15px]">Ikanós Pinnâh</span><span className="block text-sm text-muted-foreground">{trade ? `For ${tradePeople(trade)}` : FOR[side]}</span></span>
           </Link>
           <SearchBox pages={everyPage} pagesOnly={!owner} className="hidden w-full max-w-sm md:block" />
           {owner && <button type="button" aria-label="Search" aria-haspopup="dialog" onClick={() => setSheet("search")} className={`${round} bg-background md:hidden ${TOP}`}><Search className="h-5 w-5" strokeWidth={1.75} aria-hidden /></button>}
@@ -92,7 +93,7 @@ const AppLayout = () => {
           <Popover open={account} onOpenChange={setAccount}>
             <PopoverTrigger className="hidden h-12 shrink-0 items-center gap-2.5 rounded-full text-left md:flex lg:pr-2">
               <span className={`${round} bg-flame-soft text-lg font-bold uppercase text-flame-deep`} aria-hidden>{name[0]}</span>
-              <span className="max-lg:sr-only"><span className="block max-w-36 truncate font-semibold leading-tight">{name}</span><span className="block text-sm leading-tight text-muted-foreground">{owner && live && staff ? "Company staff" : NAMES[side]}</span></span>
+              <span className="max-lg:sr-only"><span className="block max-w-36 truncate font-semibold leading-tight">{name}</span><span className="block text-sm leading-tight text-muted-foreground">{owner && live && staff ? "Company staff" : trade ? TRADES[trade].label : NAMES[side]}</span></span>
             </PopoverTrigger>
             <PopoverContent align="end" aria-label="Your account" className="w-72 rounded-3xl p-5">
               {live ? <p className="break-words font-semibold">{name}</p> : <p>You're looking at a demo. The people and homes are made up, and changes are saved in this browser only.</p>}
@@ -118,8 +119,8 @@ const AppLayout = () => {
                 </div>
                 <ul aria-labelledby={`menu-${n}`} className={`space-y-0.5 ${n ? "max-xl:mt-2 max-xl:border-t max-xl:border-border max-xl:pt-2" : ""}`}>
                   {links.map(([to, label]) => {
-                    const Icon = ICONS[to];
-                    const waiting = !owner || to === "/overview" ? 0 : jobs.filter((j) => j.to === to).length;
+                    const Icon = iconOf(to);
+                    const waiting = !owner || to === "/overview" ? 0 : jobs.filter((j) => j.to === to || j.to.startsWith(`${to}/`)).length;
                     return (
                       <li key={to}>
                         <Link to={to} aria-current={isHere(to) ? "page" : undefined} className={link}>
@@ -134,7 +135,7 @@ const AppLayout = () => {
               </Fragment>
             ))}
           </nav>
-          {side !== "tenant" && <Link to="/floor-plan" className="group mt-auto hidden rounded-3xl bg-background p-3 [@media(min-width:1280px)_and_(min-height:940px)]:block">
+          {(owner || side === "client") && <Link to="/floor-plan" className="group mt-auto hidden rounded-3xl bg-background p-3 [@media(min-width:1280px)_and_(min-height:940px)]:block">
             <span className="block px-1 font-semibold leading-tight">Turn a floor plan into a 3D house</span>
             <span className="relative mt-2 block">
               <img src={`${import.meta.env.BASE_URL}floor-plan.webp`} width={1100} height={860} alt="" loading="lazy" className="aspect-[2/1] w-full rounded-2xl object-cover" />

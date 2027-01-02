@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crop, Download, FileUp, Plus, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,16 +17,15 @@ import { usePrices } from "@/hooks/use-prices";
 import { useStored } from "@/hooks/use-stored";
 import { billOf, sizesOfFloors } from "@/lib/bill";
 import { builtFloors, roomSpots } from "@/lib/built";
-import { DESIGNS, choicesOf, type Design } from "@/lib/design";
+import { DESIGNS, choicesOf } from "@/lib/design";
 import { FLOORS, ROOMS, copyAbove, fromOldPlan, inFeet, isHousePlan, resized, spanOf, standOn, type FloorPlan as Floor, type HousePlan, type Kind, type RoomKind } from "@/lib/floor-plan";
+import { isHouseStyle, styled, type HouseStyle } from "@/lib/house-style";
 import type { Found, OpenPlan } from "@/lib/open-plan";
-import { RATES, WALLS, money, type Quality, type Wall } from "@/lib/plan";
-import { coverOf, isRoofChoice, type RoofChoice } from "@/lib/roof";
+import { WALLS, money, type Wall } from "@/lib/plan";
+import { coverOf } from "@/lib/roof";
 import { houseCode, standPath } from "@/lib/share-house";
 import { showArea, showLength, toFeet, toMetres, toSquareMetres } from "@/lib/units";
 
-interface Style extends RoofChoice { wall: Wall; quality: Quality; design: Design }
-const isStyle = (v: unknown): v is Style => { const s = v as Style; return isRoofChoice(s) && s.wall in WALLS && s.quality in RATES && s.design in DESIGNS; };
 const isSaved = (v: unknown): v is HousePlan | null => v === null || isHousePlan(v);
 const VIEWS: Record<"outside" | "inside", View> = { outside: { angle: 335, tilt: 16, zoom: 1 }, inside: { angle: 340, tilt: 52, zoom: 1 } };
 /** Where plans were kept before a house could have different floors */
@@ -42,7 +41,7 @@ const NONE: Floor[] = [];
 
 const FloorPlan = () => {
   const [plan, setPlan] = useStored<HousePlan | null>("ikainos-floor-plan-2", null, isSaved);
-  const [style, setStyle] = useStored<Style>("ikainos-floor-style-2", { ...choicesOf("frames"), quality: "premium" }, isStyle);
+  const [style, setStyle] = useStored<HouseStyle>("ikainos-floor-style-2", styled("frames"), isHouseStyle);
   const [busy, setBusy] = useState("");
   const [source, setSource] = useState<{ open: OpenPlan; found: Found[] } | null>(null);
   /** The sheet is open to choose every floor, or one more */
@@ -72,6 +71,23 @@ const FloorPlan = () => {
       // Nothing to bring over
     }
   }, [setPlan]);
+
+  /** A house we worked out on another page, opened here to change it */
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const sent = state as { house?: unknown; style?: unknown } | null;
+    if (!isHousePlan(sent?.house)) return;
+    const [before, look] = [plan, style];
+    setPlan(sent.house);
+    if (isHouseStyle(sent.style)) setStyle(sent.style);
+    setSource(null); setPast([]); setFloor(0); setWidth(null);
+    // Not again after a reload, when people may have changed it
+    navigate(".", { replace: true, state: null });
+    if (before) toast("This house takes the place of the plan you had here.", { action: { label: "Undo", onClick: () => { setPlan(before); setStyle(look); } } });
+    // Only when a house arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   const floors = plan?.floors ?? NONE;
   const floor = Math.min(picked, Math.max(0, floors.length - 1));
@@ -206,6 +222,7 @@ const FloorPlan = () => {
                     <Button variant="outline" className="h-11" onClick={() => sample("sample-two-floors.png")}>House with two floors</Button>
                     <Button variant="outline" className="h-11" onClick={() => sample("sample-plan.png")}>House with one floor</Button>
                   </div>
+                  <p className="mt-4">Or start with <Link to="/plan-your-stand" className="inline-block underline underline-offset-4 max-lg:py-2">the size of your stand</Link> or <Link to="/house-from-picture" className="inline-block underline underline-offset-4 max-lg:py-2">a picture of a house you like</Link>.</p>
                 </>
               )}
               <p className="mt-4 text-sm"><span className="max-lg:hidden">You can also drop a file here. </span>JPG, PNG or PDF. Your plan stays on this device: nothing is sent to us.</p>

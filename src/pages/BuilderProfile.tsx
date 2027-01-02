@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, Phone, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BuilderCheckList, CheckedTag } from "@/components/BuilderChecks";
+import { CheckList, CheckedTag } from "@/components/BuilderChecks";
 import ServiceRequest from "@/components/ServiceRequest";
-import { Section, Tag } from "@/components/kit";
+import { PageHead, Section, Tag } from "@/components/kit";
 import { PROVIDERS, PROVIDERS_CHECKED } from "@/data/providers";
 import { usePageHead } from "@/hooks/use-page-head";
 import { usePortfolio } from "@/hooks/use-portfolio";
@@ -22,7 +22,7 @@ const BuilderProfile = () => {
   const own = builders.find((b) => b.id === builderId);
   const name = listed?.name ?? own?.name;
   usePageHead(name ? { title: `${name} | Builder in Zimbabwe`, description: `Which checks we have done on ${name}, and how to check a builder yourself.` } : undefined);
-  if (!name) return <div className="wrap py-20 text-lg">{ready ? <>This builder isn't listed any more. <Link to="/directory" className={link}>See all builders</Link></> : "Loading…"}</div>;
+  if (!name) return ready ? <PageHead title="This page is gone">This builder isn't listed any more. <Link to="/directory" className={`${link} text-foreground`}>See all builders</Link></PageHead> : <p className="wrap py-20 text-lg" role="status">Loading…</p>;
 
   const checks = own?.checks ?? {};
   const c = builderChecks(checks);
@@ -45,7 +45,7 @@ const BuilderProfile = () => {
       </div>
 
       <Section title="What we have checked" note={c.all ? "We did every check ourselves. They show what was true on that day, and don't promise how the next house turns out." : c.done ? "Some checks aren't done. Ask about them before you pay anything." : "We haven't checked this builder. They're listed because the company exists and can be found, not because we recommend it."}>
-        <BuilderCheckList checks={checks} />
+        <CheckList checks={checks} />
       </Section>
 
       <Section title="Past work you can visit">

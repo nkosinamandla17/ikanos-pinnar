@@ -5,8 +5,8 @@ import { usePortfolio } from "@/hooks/use-portfolio";
 /** Photos already fetched, so that opening something twice doesn't use data twice */
 const seen = new Map<string, string>();
 
-/** A photo of the building work. It is only fetched when it comes near the screen. */
-const Picture = ({ id, alt }: { id: string; alt: string }) => {
+/** A photo that is kept apart from the page. It is only fetched when it comes near the screen. `still` leaves out the larger view, for inside a link. */
+const Picture = ({ id, alt, still = false }: { id: string; alt: string; still?: boolean }) => {
   const { picture } = usePortfolio();
   const box = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState(seen.get(id));
@@ -26,8 +26,8 @@ const Picture = ({ id, alt }: { id: string; alt: string }) => {
 
   return (
     <div ref={box} className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted">
-      {src ? <button type="button" className="h-full w-full" onClick={() => setLarge(true)} aria-label={`${alt}. Show it larger`}><img src={src} alt="" className="h-full w-full object-cover" /></button>
-        : failed ? <button type="button" className="h-full w-full underline underline-offset-4" onClick={() => setFailed(false)}>Photo didn't load. Try again</button>
+      {src && still ? <img src={src} alt={alt} className="h-full w-full object-cover" /> : src ? <button type="button" className="h-full w-full" onClick={() => setLarge(true)} aria-label={`${alt}. Show it larger`}><img src={src} alt="" className="h-full w-full object-cover" /></button>
+        : failed && still ? <p className="grid h-full place-items-center text-sm text-muted-foreground">Photo didn't load</p> : failed ? <button type="button" className="h-full w-full underline underline-offset-4" onClick={() => setFailed(false)}>Photo didn't load. Try again</button>
           : <p className="grid h-full place-items-center text-sm text-muted-foreground">Loading photo…</p>}
       {large && <Modal title="Photo" onClose={() => setLarge(false)}><img src={src} alt={alt} className="max-h-[70vh] w-full rounded-xl object-contain" /></Modal>}
     </div>

@@ -87,16 +87,17 @@ export const OBJECT_DAYS = 7;
 
 /* ---------- Checks on builders ---------- */
 
-export type BuilderCheck = "identity" | "company" | "references" | "work" | "body";
-export const BUILDER_CHECKS: { id: BuilderCheck; label: string; how: string }[] = [
+/** Something we check ourselves, and how */
+export interface Check { id: string; label: string; how: string }
+/** A day each check was done, and a private note on where the proof is */
+export type Checks = Partial<Record<string, { on: string; ref?: string }>>;
+export const BUILDER_CHECKS: Check[] = [
   { id: "identity", label: "Owner's ID seen", how: "The national ID or passport of the person who signs for the company." },
   { id: "company", label: "Company registration confirmed", how: "Its name and number looked up at the Companies and Intellectual Property Office of Zimbabwe." },
   { id: "references", label: "Past clients called", how: "At least two people whose houses they built, on numbers we found ourselves." },
   { id: "work", label: "Finished work visited", how: "We went to a building they finished and spoke to the person who lives there." },
   { id: "body", label: "Membership confirmed", how: "The Construction Industry Federation of Zimbabwe or the Zimbabwe Building Contractors Association told us they are a member." },
 ];
-/** A day the check was done, and a private note on where the proof is */
-export type BuilderChecks = Partial<Record<BuilderCheck, { on: string; ref?: string }>>;
 export interface Builder {
   /** The same id as in data/providers.ts when the company is listed there */
   id: string;
@@ -106,13 +107,13 @@ export interface Builder {
   phone: string;
   /** Finished buildings people can go and see */
   works: string[];
-  checks: BuilderChecks;
+  checks: Checks;
   listed: boolean;
 }
 /** Memberships run for a year, so an older check has to be done again */
 export const BUILDER_DAYS = 365;
-export const builderChecks = (checks: BuilderChecks, day = today()) => {
-  const list = BUILDER_CHECKS.map((c) => {
+export const checksOf = (kinds: Check[], checks: Checks, day = today()) => {
+  const list = kinds.map((c) => {
     const on = checks[c.id]?.on;
     const age = on ? daysBetween(on, day) : -1;
     return { ...c, on, state: !on ? "missing" as const : age >= 0 && age <= BUILDER_DAYS ? "done" as const : "old" as const };
@@ -120,6 +121,7 @@ export const builderChecks = (checks: BuilderChecks, day = today()) => {
   const done = list.filter((c) => c.state === "done").length;
   return { list, done, total: list.length, all: done === list.length };
 };
+export const builderChecks = (checks: Checks, day = today()) => checksOf(BUILDER_CHECKS, checks, day);
 
 /* ---------- Where a stage stands ---------- */
 

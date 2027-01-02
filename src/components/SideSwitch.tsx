@@ -3,8 +3,8 @@ import { useLinks } from "@/hooks/use-links";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { START, type Role } from "@/lib/role";
 
-const GO: Record<Role, string> = { owner: "Go to my properties", tenant: "Go to the home I rent", client: "Go to my client account" };
-const TRY: Record<Role, string> = { owner: "See the property owner's side", tenant: "See the tenant's side", client: "See the side for building from abroad" };
+const GO: Record<Role, string> = { owner: "Go to my properties", tenant: "Go to the home I rent", client: "Go to my client account", trade: "Go to my portfolio" };
+const TRY: Record<Role, string> = { owner: "See the property owner's side", tenant: "See the tenant's side", client: "See the side for building from abroad", trade: "See the service provider's side" };
 
 /** The way from one side to another, for someone who has more than one. In the demo everyone does. */
 const SideSwitch = ({ className, onGo }: { className: string; onGo: () => void }) => {

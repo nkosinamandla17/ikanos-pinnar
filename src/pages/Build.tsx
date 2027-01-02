@@ -80,7 +80,7 @@ const Build = () => {
 
         <Section title="Start here">
           <ul className="grid gap-x-12 gap-y-2 text-lg sm:grid-cols-2">
-            {[["/papers", "Which papers you need before you build"], ["/planner", "Plan the house and see what it costs"], ["/floor-plan", "Turn your own floor plan into a 3D house"], ["/stand", "See the house on your stand, full size"]].map(([to, label]) => <li key={to}><Link to={to} className="inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">{label}<ArrowRight className="h-4 w-4" aria-hidden /></Link></li>)}
+            {[["/papers", "Which papers you need before you build"], ["/plan-your-stand", "Find out what fits on your stand"], ["/house-from-picture", "Start from a picture of a house you like"], ["/planner", "Plan the house and see what it costs"], ["/floor-plan", "Turn your own floor plan into a 3D house"], ["/stand", "See the house on your stand, full size"]].map(([to, label]) => <li key={to}><Link to={to} className="inline-flex min-h-12 items-center gap-2 font-semibold underline underline-offset-4">{label}<ArrowRight className="h-4 w-4" aria-hidden /></Link></li>)}
           </ul>
         </Section>
       </div>

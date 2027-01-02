@@ -16,20 +16,20 @@ import { PARTS, stagesOf, type Inspection, type Match, type Milestone, type Part
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
-const Area = ({ id, label, ...rest }: { id: string; label: string; required?: boolean; maxLength?: number; defaultValue?: string; placeholder?: string }) => (
+export const Area = ({ id, label, ...rest }: { id: string; label: string; required?: boolean; maxLength?: number; defaultValue?: string; placeholder?: string }) => (
   <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label><Textarea id={id} name={id} className="min-h-24 bg-card text-base" {...rest} /></div>
 );
-const Buttons = ({ busy, save, onClose }: { busy: boolean; save: string; onClose: () => void }) => (
+export const Buttons = ({ busy, save, onClose }: { busy: boolean; save: string; onClose: () => void }) => (
   <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button className="h-11" disabled={busy}>{save}</Button></div>
 );
 
 /** Photos go first, so that a note never points at one that isn't there. Null when one couldn't be kept. */
-const useKeep = () => {
+export const useKeep = () => {
   const { addPicture } = usePortfolio();
-  return async (accountId: string, photos: string[]) => {
+  return async (of: Parameters<typeof addPicture>[0], photos: string[]) => {
     const ids: string[] = [];
     for (const src of photos) {
-      const id = await addPicture(accountId, src);
+      const id = await addPicture(of, src);
       if (!id) return null;
       ids.push(id);
     }
@@ -113,7 +113,7 @@ export const ResultDialog = ({ account, stage, inspection, onClose }: { account:
     if (!result) return void toast.error("Choose the result.");
     if (!photos.length) return void toast.error("Add at least one photo.");
     setBusy(true);
-    const ids = await keep(account.id, photos);
+    const ids = await keep({ account: account.id }, photos);
     const saved = !!ids && await update("inspections", inspection.id, { result, day: text(f, "done-on"), compared, measured: text(f, "measured"), notes: text(f, "notes"), photos: ids });
     setBusy(false);
     if (!saved) return;
@@ -157,7 +157,7 @@ export const DiaryDialog = ({ account, onClose }: { account: ClientAccount; onCl
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
-    const ids = await keep(account.id, photos);
+    const ids = await keep({ account: account.id }, photos);
     const saved = !!ids && await add("updates", { id: newId("d"), accountId: account.id, at: new Date().toISOString(), note: text(f, "note"), workers: Number(f.get("workers")), materials: text(f, "materials"), video: text(f, "video"), photos: ids, spot: spot === "asking" ? null : spot });
     setBusy(false);
     if (!saved) return;

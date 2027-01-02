@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Box, Calculator, FileText, HandCoins, KeyRound, MessageCircle, Ruler, Scale, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, Calculator, FileText, Hammer, HandCoins, ImageUp, LandPlot, HardHat, KeyRound, MessageCircle, Ruler, Scale, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/web/hero-1600.webp";
 import tower from "@/assets/web/tower-900.webp";
@@ -26,8 +26,12 @@ const SERVICES = [
   [FileText, "Know which papers you need", "Checklists for buying, building, checking a stand and changing ownership, with where to get each paper.", "/papers", "Open the checklists"],
   [Scale, "Speak to a property lawyer", "Prepare your question, then contact a Zimbabwean firm directly.", "/lawyers", "Find a lawyer"],
   [HandCoins, "Build while you're abroad", "Pay stage by stage, after an inspection by someone who isn't the builder. Nothing is paid until you say yes.", "/build", "See how it works"],
+  [LandPlot, "Find out what fits on your stand", "Give us its size and shape. You get houses that fit, what each one costs and what we would choose.", "/plan-your-stand", "Plan your stand"],
+  [ImageUp, "Seen a house you like?", "Upload a picture. You get a likely plan, and every material it takes with the price.", "/house-from-picture", "Use a picture"],
   [Calculator, "Plan the house and see the cost", "Choose the size, rooms and roof. You get a list of materials with prices in US dollars.", "/planner", "Plan a house"],
   [Smartphone, "See it on your stand, full size", "Someone at the stand opens a link and sees the house on the ground in front of them. No app needed.", "/stand", "Try it"],
+  [HardHat, "Find an electrician, plumber or builder", "Look at work they have finished and see what we have checked, then ask for them.", "/service-providers", "See service providers"],
+  [Hammer, "Show your own work", "Are you in a trade? Make a free portfolio. We help you with it, and pass on requests from customers.", "/service-providers#join", "Make your portfolio"],
 ] as const;
 
 const title = "font-display text-[clamp(2.25rem,4.2vw,3.25rem)] leading-[1.08]";

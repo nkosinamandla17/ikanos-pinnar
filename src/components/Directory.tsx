@@ -95,6 +95,9 @@ const Directory = ({ title: Title = "h2" }: { title?: "h1" | "h2" }) => {
         <p className="mt-3 max-w-[68ch] text-muted-foreground">
           Before you pay anyone, check that a builder is a member of the <a className={link} href="https://www.cifoz.co.zw" target="_blank" rel="noreferrer">Construction Industry Federation</a>, and that an estate agent is registered with the <a className={link} href="https://www.eac.co.zw" target="_blank" rel="noreferrer">Estate Agents Council</a>. Check a lawyer in the <a className={link} href="https://lawsociety.org.zw/directory/" target="_blank" rel="noreferrer">Law Society directory</a>.
         </p>
+        <p className="mt-3 max-w-[68ch] text-muted-foreground">
+          Need one person for a smaller job, such as an electrician or a plumber? <Link to="/service-providers" className={`${link} inline-block max-lg:py-2`}>See service providers and the work they have finished</Link>
+        </p>
         <Filters className="mt-8 grid grid-cols-[minmax(0,1fr)_34rem] items-end gap-4" label="Search and filter" set={Number(filter !== "all") + Number(!!query.trim())} result={`${shown.length} ${shown.length === 1 ? "company" : "companies"}`} onClear={() => { setQuery(""); setFilter("all"); }}>{(id) => <>
           <div>
             <label htmlFor={`${id}directory-search`} className="mb-1.5 block text-sm font-semibold">Search by name, town or product</label>

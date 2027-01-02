@@ -1,5 +1,5 @@
 -- Live updates: tells people's open pages that something of theirs has changed, so they reload it at once.
--- Run last, after schema.sql, sales-and-accounts.sql, commission.sql, invitations.sql and building.sql. Safe to run again.
+-- Run last, after schema.sql, sales-and-accounts.sql, commission.sql, invitations.sql, building.sql and service-providers.sql. Safe to run again.
 --
 -- A message says only "changed". It never carries names or amounts. The page then asks for its data
 -- in the usual way, so the usual rules decide what each person may see.
@@ -33,12 +33,14 @@ declare
   emails text[];
   topics text[];
 begin
-  if tg_table_name in ('sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'builders', 'milestones', 'inspections', 'objections', 'updates') then
+  if tg_table_name in ('sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'builders', 'milestones', 'inspections', 'objections', 'updates', 'trades') then
     -- Commission on a manager's own rent concerns that manager too
     topics := array['staff', 'user:' || (r->>'payer_id')];
     emails := case tg_table_name
       when 'purchases' then array[r->>'email']
       when 'accounts' then array[r->>'email']
+      when 'trades' then array[r->>'email']
+      when 'jobs' then array(select t.email from public.trades t where t.id = r->>'provider_id')
       when 'entries' then array(select a.email from public.accounts a where a.id = r->>'account_id')
       when 'milestones' then array(select a.email from public.accounts a where a.id = r->>'account_id')
       when 'updates' then array(select a.email from public.accounts a where a.id = r->>'account_id')
@@ -66,7 +68,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'builders', 'milestones', 'inspections', 'objections', 'updates', 'units', 'leases', 'invites', 'payments', 'tickets', 'applications', 'messages'] loop
+  foreach t in array array['sales', 'purchases', 'accounts', 'entries', 'posts', 'rates', 'partners', 'jobs', 'commissions', 'builders', 'milestones', 'inspections', 'objections', 'updates', 'trades', 'units', 'leases', 'invites', 'payments', 'tickets', 'applications', 'messages'] loop
     execute format('drop trigger if exists announce on public.%I', t);
     execute format('create trigger announce after insert or update or delete on public.%I for each row execute function private.announce()', t);
   end loop;

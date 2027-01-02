@@ -3,18 +3,19 @@ import { addDays, addMonths, daysBetween, monthOf, showDate, today } from "@/lib
 import { money } from "@/lib/plan";
 import { checkSensor, isOverdue, leaseEnd, leaseStart, rentOn, unanswered, type Lease, type Portfolio } from "@/lib/property";
 import { cash, total } from "@/lib/sales";
+import { TRADES, waitsForUs } from "@/lib/trades";
 import { stageOf } from "@/lib/works";
 
-export type JobKind = "rent" | "repair" | "message" | "tenant" | "money" | "build";
+export type JobKind = "rent" | "repair" | "message" | "tenant" | "money" | "build" | "provider";
 /** What the filters on the dashboard are called */
-export const KINDS: Record<JobKind, string> = { rent: "Rent", repair: "Repairs", message: "Messages", tenant: "Tenants", money: "Money", build: "Building" };
+export const KINDS: Record<JobKind, string> = { rent: "Rent", repair: "Repairs", message: "Messages", tenant: "Tenants", money: "Money", build: "Building", provider: "Providers" };
 
 /** Something waiting for the property owner. `rank` 0 comes first. */
 export interface Job {
   rank: 0 | 1 | 2 | 3;
   kind: JobKind;
   /** Which picture goes with it */
-  icon: "rent" | "repair" | "message" | "account" | "pay" | "meter" | "offer" | "applicant" | "company" | "lease" | "commission" | "build";
+  icon: "rent" | "repair" | "message" | "account" | "pay" | "meter" | "offer" | "applicant" | "company" | "lease" | "commission" | "build" | "provider";
   tone: "bad" | "warn" | "neutral";
   text: string;
   note: string;
@@ -62,6 +63,9 @@ export const todoOf = (data: Portfolio, staff: boolean, day = today()): Job[] =>
     ...data.purchases.filter((p) => p.status === "new").map((p): Job => ({ rank: 2, kind: "money", icon: "offer", tone: "warn", text: `${p.name} offers ${money(p.amount)}`, note: `To buy ${data.sales.find((s) => s.id === p.saleId)?.name ?? "a property"}.`, act: "Answer", to: "/sales", find: p.name })),
     ...data.applications.filter((a) => a.status === "new").map((a): Job => ({ rank: 2, kind: "tenant", icon: "applicant", tone: "neutral", text: `${a.name} wants to rent ${homeOf(a.unitId)}`, note: `Applied on ${showDate(a.created)}.`, act: "Decide", to: "/applications", find: a.name })),
     ...data.jobs.filter((j) => j.status === "new").map((j): Job => ({ rank: 2, kind: "money", icon: "company", tone: "neutral", text: `${j.name} asked for a company`, note: j.need, act: "Help them", to: "/commission", find: j.name })),
+    ...data.trades.filter((t) => t.sent || waitsForUs(t)).map((t): Job => (waitsForUs(t)
+      ? { rank: 1, kind: "provider", icon: "provider", tone: "warn", text: `${t.name} wrote to you`, note: t.notes.at(-1)!.body, act: "Answer", to: `/portfolios/${t.id}` }
+      : { rank: 2, kind: "provider", icon: "provider", tone: "neutral", text: `${t.name} sent a portfolio`, note: `${TRADES[t.trade].label} in ${t.town}. Read it, then put it on the website.`, act: "Read it", to: `/portfolios/${t.id}` })),
     ...data.accounts.filter((a) => a.status === "requested").map((a): Job => ({ rank: 2, kind: "money", icon: "account", tone: "neutral", text: `${a.client} asked for a client account`, note: a.title, act: "Open it", to: "/funds", find: a.client })),
     ...current.filter((l) => leaseEnd(l) <= addDays(day, 90) && l.offer?.status !== "sent" && !data.leases.some((o) => o.unitId === l.unitId && leaseStart(o) > leaseEnd(l))).map((l): Job => ({ rank: daysBetween(day, leaseEnd(l)) < 40 ? 2 : 3, kind: "tenant", icon: "lease", tone: "neutral", text: `${l.tenant}'s lease ends on ${showDate(leaseEnd(l))}`, note: `Ask if they want to stay at ${homeOf(l.unitId)}.`, act: "Offer to renew", to: "/units", find: codeOf(l.unitId) })),
     ...(staff && sumOf(data.commissions, "due") > 0 ? [{ rank: 3, kind: "money", icon: "commission", tone: "neutral", text: `${cash(sumOf(data.commissions, "due"))} commission to collect`, note: "From sales, rent and companies.", act: "See who owes it", to: "/commission" } satisfies Job] : []),

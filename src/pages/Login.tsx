@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { ArrowRight, House, KeyRound, PiggyBank } from "lucide-react";
+import { ArrowRight, Hammer, House, KeyRound, PiggyBank } from "lucide-react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import AuthForm, { type AuthMode } from "@/components/AuthForm";
 import Choice from "@/components/Choice";
-import { PageHead } from "@/components/kit";
+import { PageHead, SelectField } from "@/components/kit";
 import tower from "@/assets/web/tower-900.webp";
 import { useLinks } from "@/hooks/use-links";
+import { isTradeKind } from "@/hooks/use-my-trade";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { TRADES, TRADE_KINDS } from "@/lib/trades";
 import { NAMES, ROLES, START, isRole, sideOf, type Role } from "@/lib/role";
 
 const TITLES = { in: "Sign in", up: "Create an account", forgot: "Reset your password", new: "Choose a new password" };
@@ -16,13 +18,14 @@ const DOORS = {
   owner: [KeyRound, "See every home, who lives there, the rent and the repairs, and send a tenant an invitation."],
   tenant: [House, "See one home: the rent to pay, the repairs, and messages with the property owner."],
   client: [PiggyBank, "See the money held for a building project abroad, and approve each payment."],
+  trade: [Hammer, "For electricians, plumbers, builders and others: make a portfolio, and get requests from customers."],
 } as const;
 
 /** Nobody signs in to the demo, so the sides are simply doors */
 const Doors = () => (
   <>
-    <PageHead title="Choose a side">Property owners and tenants each have their own side, with their own pages. In this demo you can open them all. The people and homes are made up.</PageHead>
-    <ul className="wrap grid gap-4 pb-14 lg:grid-cols-3">
+    <PageHead title="Choose a side">Each side has its own pages, so people only see what is theirs. In this demo you can open them all. The people and homes are made up.</PageHead>
+    <ul className="wrap grid gap-4 pb-14 sm:grid-cols-2 xl:grid-cols-4">
       {ROLES.map((r) => {
         const [Icon, text] = DOORS[r];
         return (
@@ -44,6 +47,7 @@ const NEW: Record<Role, string> = {
   owner: "Add your homes, then send each tenant their own invitation. We charge commission on the rent you collect. The rate is on the Rent page.",
   tenant: "",
   client: "Already buying or building with us? Use the email address you gave us, and your account appears once you confirm it.",
+  trade: "Make your account, and start your portfolio. It is free, and we help you with it. If we have started one for you, use the email address you gave us.",
 };
 
 const Login = () => {
@@ -52,8 +56,11 @@ const Login = () => {
   const [params] = useSearchParams();
   const from = (useLocation().state as { from?: string } | null)?.from;
   const wanted = params.get("side");
+  // Someone who has just chosen their trade on the public page is probably new here
+  const wantedTrade = params.get("trade") ?? new URLSearchParams(from?.split("?")[1]).get("trade") ?? "";
   const [side, setSide] = useState<Role>(isRole(wanted) ? wanted : sideOf(from ?? "") ?? "owner");
-  const [chosen, setMode] = useState<AuthMode>("in");
+  const [chosen, setMode] = useState<AuthMode>(params.has("new") || isTradeKind(wantedTrade) ? "up" : "in");
+  const [trade, setTrade] = useState(wantedTrade);
   const resetting = params.has("reset") && !!user;
   const mode = resetting ? "new" : chosen;
 
@@ -64,7 +71,8 @@ const Login = () => {
     if (typeof invite === "string" && !home.leases.length) return <Navigate to={`/join#${invite}`} replace />;
     // Back to the page they asked for, if it is on a side of theirs
     const asked = sideOf(from ?? "");
-    const open = asked && (asked === "client" || roles.includes(asked)) ? from! : START[roles.includes(side) ? side : roles[0]];
+    const mayOpen = (r: Role) => r === "client" || r === "trade" || roles.includes(r);
+    const open = asked && mayOpen(asked) ? from! : START[side === "trade" || roles.includes(side) ? side : roles[0]];
     return <Navigate to={open} replace />;
   }
 
@@ -82,7 +90,8 @@ const Login = () => {
         ) : (
           <>
             {mode === "up" && <p className="mt-6 text-muted-foreground">{NEW[side]}</p>}
-            <AuthForm mode={mode} onMode={setMode} side={side} />
+            {mode === "up" && side === "trade" && <SelectField id="my-trade" label="My trade" className="mt-6" value={isTradeKind(trade) ? trade : ""} onChange={setTrade}><option value="">Choose later</option>{TRADE_KINDS.map((k) => <option key={k} value={k}>{TRADES[k].label}</option>)}</SelectField>}
+            <AuthForm mode={mode} onMode={setMode} side={side} trade={side === "trade" && isTradeKind(trade) ? trade : undefined} />
           </>
         )}
       </div>

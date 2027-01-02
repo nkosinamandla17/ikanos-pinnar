@@ -20,7 +20,7 @@ const problem = (code?: string) => ({
 }[code ?? ""] ?? "That didn't work. Check your connection and try again.");
 
 /** Signing in, making an account and resetting a password. `side` and `invite` are kept with a new account, for when its email is confirmed. */
-const AuthForm = ({ mode, onMode, side, invite }: { mode: AuthMode; onMode: (m: AuthMode) => void; side: Role; invite?: string }) => {
+const AuthForm = ({ mode, onMode, side, trade, invite }: { mode: AuthMode; onMode: (m: AuthMode) => void; side: Role; /** Which kind of account a service provider gets */ trade?: string; invite?: string }) => {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState("");
@@ -33,7 +33,7 @@ const AuthForm = ({ mode, onMode, side, invite }: { mode: AuthMode; onMode: (m: 
     const auth = supabase!.auth;
     setBusy(true);
     const { error } = mode === "in" ? await auth.signInWithPassword({ email, password })
-      : mode === "up" ? await auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/login`, data: { side, invite } } })
+      : mode === "up" ? await auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/login`, data: { side, trade, invite } } })
       : mode === "forgot" ? await auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/login?reset=1` })
       : await auth.updateUser({ password });
     setBusy(false);

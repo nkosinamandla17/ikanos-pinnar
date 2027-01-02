@@ -62,7 +62,7 @@ const AgreementDialog = ({ company, onClose }: { company?: string; onClose: () =
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState(company ?? "");
   const old = data.partners.find((p) => p.id === id);
-  const companies = [...data.builders.filter((b) => !PROVIDERS.some((p) => p.id === b.id)).map((b) => ({ id: b.id, name: b.name, category: "builder" as const })), ...COMPANIES];
+  const companies = [...data.trades.map((t) => ({ id: t.id, name: t.name, category: "builder" as const })), ...data.builders.filter((b) => !PROVIDERS.some((p) => p.id === b.id)).map((b) => ({ id: b.id, name: b.name, category: "builder" as const })), ...COMPANIES];
   const chosen = companies.find((p) => p.id === id);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -135,7 +135,7 @@ const Commission = () => {
   const order: Job["status"][] = ["new", "passed", "hired", "closed"];
   const jobs = [...data.jobs].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.created.localeCompare(a.created));
   const partnerOf = (id: string) => data.partners.find((p) => p.id === id && p.active);
-  const nameOf = (id: string) => PROVIDERS.find((p) => p.id === id)?.name ?? data.partners.find((p) => p.id === id)?.name ?? data.builders.find((b) => b.id === id)?.name ?? id;
+  const nameOf = (id: string) => PROVIDERS.find((p) => p.id === id)?.name ?? data.partners.find((p) => p.id === id)?.name ?? data.builders.find((b) => b.id === id)?.name ?? data.trades.find((t) => t.id === id)?.name ?? id;
   const run = async (work: () => Promise<boolean>) => { setBusy(true); const ok = await work(); setBusy(false); return ok; };
 
   // Until a company has agreed, it isn't told who the customer is
@@ -201,7 +201,7 @@ const Commission = () => {
                 </Row>
               );
             })}
-            {!jobs.length && <Row>No requests yet. They come from the “Send a request” buttons on the Builders and agents page.</Row>}
+            {!jobs.length && <Row>No requests yet. They come from the “Send a request” buttons on Builders and agents, and on the pages of service providers.</Row>}
           </Rows>
         </Section>
         <Section title="Commission" note="Added automatically when a sale is finished, rent is recorded, a company is hired or a client's payment is made. Fees on client accounts are taken from the client's trust money, so move them to your own business account." action={lines.length > 0 && <Button variant="outline" className="h-11" onClick={save}><Download /> Download (CSV)</Button>}>

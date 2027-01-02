@@ -5,13 +5,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckedTag } from "@/components/BuilderChecks";
+import { CheckedTag, ChecksDialog } from "@/components/BuilderChecks";
 import LiveStatus from "@/components/LiveStatus";
 import { Field, Modal, PageHead, Row, Rows, Section, SelectField } from "@/components/kit";
 import { PROVIDERS } from "@/data/providers";
 import { usePortfolio } from "@/hooks/use-portfolio";
-import { today } from "@/lib/dates";
-import { BUILDER_CHECKS, type Builder, type BuilderChecks } from "@/lib/works";
+import { BUILDER_CHECKS, type Builder } from "@/lib/works";
 
 const KNOWN = PROVIDERS.filter((p) => p.category === "builder");
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -60,42 +59,8 @@ const BuilderDialog = ({ builder, onClose }: { builder?: Builder; onClose: () =>
   );
 };
 
-const ChecksDialog = ({ builder, onClose }: { builder: Builder; onClose: () => void }) => {
-  const { update } = usePortfolio();
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const checks: BuilderChecks = {};
-    for (const { id } of BUILDER_CHECKS) if (text(f, `${id}-on`)) checks[id] = { on: text(f, `${id}-on`), ref: text(f, `${id}-ref`) };
-    setBusy(true);
-    const saved = await update("builders", builder.id, { checks });
-    setBusy(false);
-    if (!saved) return;
-    toast("Checks saved.");
-    onClose();
-  };
-  return (
-    <Modal title={`Checks on ${builder.name}`} note="Give the day only for a check you have really done. The days are public. The notes on where the proof is stay with you." onClose={onClose}>
-      <form onSubmit={submit} className="space-y-6">
-        {BUILDER_CHECKS.map((c) => (
-          <fieldset key={c.id}>
-            <legend className="font-semibold">{c.label}</legend>
-            <p className="text-sm text-muted-foreground">{c.how}</p>
-            <div className="mt-2 grid grid-cols-2 gap-4">
-              <Field id={`${c.id}-on`} name={`${c.id}-on`} label="Day done" type="date" max={today()} defaultValue={builder.checks[c.id]?.on} aria-label={`${c.label}, day done`} />
-              <Field id={`${c.id}-ref`} name={`${c.id}-ref`} label="Where the proof is" maxLength={120} defaultValue={builder.checks[c.id]?.ref} aria-label={`${c.label}, where the proof is`} />
-            </div>
-          </fieldset>
-        ))}
-        <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button className="h-11" disabled={busy}>Save checks</Button></div>
-      </form>
-    </Modal>
-  );
-};
-
 const Builders = () => {
-  const { data } = usePortfolio();
+  const { data, update } = usePortfolio();
   const [open, setOpen] = useState<{ what: "details" | "checks"; builder?: Builder } | null>(null);
   const jobs = (id: string) => data.accounts.filter((a) => a.builder === id).length;
   return (
@@ -125,7 +90,7 @@ const Builders = () => {
         </Section>
       </div>
       {open?.what === "details" && <BuilderDialog builder={open.builder} onClose={() => setOpen(null)} />}
-      {open?.what === "checks" && <ChecksDialog builder={open.builder!} onClose={() => setOpen(null)} />}
+      {open?.what === "checks" && <ChecksDialog name={open.builder!.name} kinds={BUILDER_CHECKS} checks={open.builder!.checks} onSave={(checks) => update("builders", open.builder!.id, { checks })} onClose={() => setOpen(null)} />}
     </>
   );
 };

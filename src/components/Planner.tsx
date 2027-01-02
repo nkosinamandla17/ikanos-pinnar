@@ -57,7 +57,7 @@ const Planner = ({ plan, onChange, onSave, own, onOwn }: PlannerProps) => {
             <h1 id="planner-title" className="max-w-[15ch] font-display text-[clamp(2.6rem,5.4vw,4.25rem)] leading-[0.98]">
               Plan your house before you build it
             </h1>
-            <p className="max-w-[46ch] text-lg lg:mt-3">Set the size and finish. The model and the cost update as you go. Already have a plan? <Link to="/floor-plan" className="underline underline-offset-4">Turn it into a 3D house</Link>.</p>
+            <p className="max-w-[46ch] text-lg lg:mt-3">Set the size and finish. The model and the cost update as you go. Already have a plan? <Link to="/floor-plan" className="inline-block underline underline-offset-4 max-lg:py-2">Turn it into a 3D house</Link>. Not sure what fits? <Link to="/plan-your-stand" className="inline-block underline underline-offset-4 max-lg:py-2">Start with your stand</Link>.</p>
             <div className="flex items-center justify-center py-2 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-5 max-lg:bg-[#c9cfd1] sm:max-lg:-mx-10 lg:flex-1 [@media(max-height:500px)]:static">
               <HouseModel
                 plan={plan}

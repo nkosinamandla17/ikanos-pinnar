@@ -15,6 +15,7 @@ import type { Role } from "@/lib/role";
 import { EMPTY, LISTS, fromRow, toPortfolio, toRow } from "@/lib/rows";
 import type { ClientAccount, Entry, Purchase, Sale } from "@/lib/sales";
 import { supabase } from "@/lib/supabase";
+import { inOrder, publicTrades, withHidden, withNote, withSent, withTrade, type Note, type PublicTrade, type Trade, type TradeContent } from "@/lib/trades";
 import { agreeTo, keepRules, termsOf, withAnswer, withObjection, type Builder, type Milestone } from "@/lib/works";
 
 type ListKey = keyof Portfolio;
@@ -46,20 +47,29 @@ interface Store {
   partners: string[];
   /** Builders with a public profile, and which checks we have done on them */
   builders: Builder[];
+  /** Portfolios of service providers that are on the website */
+  trades: PublicTrade[];
   /** Works for the company: may sell property and look after client money */
   staff: boolean;
   add: <K extends ListKey>(key: K, row: Portfolio[K][number] | Portfolio[K][number][]) => Promise<boolean>;
   update: <K extends ListKey>(key: K, id: string, change: Partial<Portfolio[K][number]>) => Promise<boolean>;
-  /** Only for a stage nobody has agreed to yet, or an inspection that is only booked */
-  remove: (key: "milestones" | "inspections", id: string) => Promise<boolean>;
-  /** Keeps a photo of the building work and answers with its id, or null after telling the person what went wrong */
-  addPicture: (accountId: string, src: string) => Promise<string | null>;
+  /** Only for a stage nobody has agreed to yet, an inspection that is only booked, or a portfolio with all its photos */
+  remove: (key: "milestones" | "inspections" | "trades", id: string) => Promise<boolean>;
+  /** Keeps a photo of a client's building work or for a portfolio, and answers with its id, or null after telling the person what went wrong */
+  addPicture: (of: { account: string } | { trade: string }, src: string) => Promise<string | null>;
   /** Photos are fetched one by one when they come into view, so that a page stays light. Null when it can't be loaded. */
   picture: (id: string) => Promise<string | null>;
   /** The client agrees to a stage as they see it */
   agree: (m: Milestone) => Promise<boolean>;
   objectTo: (milestoneId: string, reason: string) => Promise<boolean>;
   answerObjection: (id: string, next: "mediation" | "settled") => Promise<boolean>;
+  /** A service provider's own portfolio. Saving the first time starts it. */
+  savePortfolio: (t: Trade) => Promise<boolean>;
+  /** Asks us to read it. `percent` is the commission they saw and agreed to. */
+  sendPortfolio: (id: string, percent: number) => Promise<boolean>;
+  hidePortfolio: (id: string) => Promise<boolean>;
+  /** A message between a provider and us */
+  writeNote: (id: string, body: string, from: Note["from"]) => Promise<boolean>;
   apply: (a: Applicant) => Promise<boolean>;
   reportPaid: (leaseId: string) => Promise<boolean>;
   reportTicket: (leaseId: string, t: Pick<Ticket, "title" | "category" | "priority" | "photo">) => Promise<boolean>;
@@ -92,7 +102,7 @@ const Context = createContext<Store | null>(null);
 const firstData = () => {
   try {
     const saved = JSON.parse(localStorage.getItem("ikainos-portfolio-5") ?? localStorage.getItem("ikainos-portfolio-4") ?? localStorage.getItem("ikainos-portfolio-3") ?? localStorage.getItem("ikainos-portfolio") ?? "null");
-    const { units, leases, invites, sales, purchases, accounts, entries, rates, partners, jobs, milestones, inspections, objections, updates, builders } = samplePortfolio();
+    const { units, leases, invites, sales, purchases, accounts, entries, rates, partners, jobs, milestones, inspections, objections, updates, builders, trades } = samplePortfolio();
     // The sample stages belong to one sample client, and to payments that may have been changed since
     const building = (own: ClientAccount[], lines: Entry[]) => (own.some((a) => a.id === "c1") && lines.some((e) => e.id === "n6") ? { milestones, inspections, objections, updates } : { milestones: [], inspections: [], objections: [], updates: [] });
     const linked = (own: ClientAccount[], lines: Entry[]) => ({
@@ -103,7 +113,7 @@ const firstData = () => {
     const code = (u: Unit) => { const c = u.code ?? units.find((s) => s.id === u.id)?.code ?? newCode(u.name, taken); taken.push(c); return c; };
     const old: unknown = {
       messages: [], posts: [], sales, purchases, accounts, entries, rates, partners, jobs, commissions: [],
-      invites: invites.filter((i) => saved.leases.some((l: Lease) => l.id === i.leaseId)), ...building(saved.accounts ?? accounts, saved.entries ?? entries), builders, ...saved,
+      invites: invites.filter((i) => saved.leases.some((l: Lease) => l.id === i.leaseId)), ...building(saved.accounts ?? accounts, saved.entries ?? entries), builders, trades, ...saved,
       ...(saved.milestones ? {} : linked(saved.accounts ?? accounts, saved.entries ?? entries)),
       units: saved.units.map((u: Unit) => ({ listed: true, ...u, code: code(u) })),
       leases: saved.leases.map((l: Lease) => ({ joined: leases.find((s) => s.id === l.id)?.joined ?? null, ...l })),
@@ -142,6 +152,7 @@ const DemoProvider = ({ children }: { children: ReactNode }) => {
       live: false, ready: true, user: null, instant: true, staff: true, data, home: data, add,
       partners: data.partners.filter((c) => c.active).map((c) => c.id),
       builders: data.builders.filter((b) => b.listed),
+      trades: publicTrades(data.trades),
       forSale: data.sales.filter((s) => s.listed && s.status !== "sold"),
       posts: newestFirst([...data.posts.filter((p) => p.published), ...STARTER_POSTS]),
       listings: data.units.filter((u) => u.listed && !leaseFor(data, u.id)),
@@ -161,6 +172,10 @@ const DemoProvider = ({ children }: { children: ReactNode }) => {
       agree: (m) => change((p) => agreeTo(p, m.id)),
       objectTo: (id, reason) => change((p) => withObjection(p, newId("o"), id, reason)),
       answerObjection: (id, next) => change((p) => withAnswer(p, id, next)),
+      savePortfolio: (t) => change((p) => withTrade(p, t)),
+      sendPortfolio: (id, percent) => change((p) => withSent(p, id, percent)),
+      hidePortfolio: (id) => change((p) => withHidden(p, id)),
+      writeNote: (id, body, from) => change((p) => withNote(p, id, body, from)),
       apply: (a) => add("applications", { ...a, id: newId("a"), created: today(), status: "new", done: [], signature: null }),
       reportPaid: (leaseId) => change((p) => ({ ...p, payments: p.payments.map((x) => (x.leaseId === leaseId && !x.paidOn && !x.reportedOn ? { ...x, reportedOn: today() } : x)) })),
       reportTicket: (leaseId, t) => change((p) => {
@@ -217,7 +232,7 @@ const explain = (error: unknown) => {
 
 const LiveProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [state, setState] = useState<{ owner: string | null | undefined; data: Portfolio; home: Portfolio; listings: Unit[]; forSale: Sale[]; posts: Post[]; partners: string[]; builders: Builder[]; staff: boolean }>({ owner: undefined, data: EMPTY, home: EMPTY, listings: [], forSale: [], posts: STARTER_POSTS, partners: [], builders: [], staff: false });
+  const [state, setState] = useState<{ owner: string | null | undefined; data: Portfolio; home: Portfolio; listings: Unit[]; forSale: Sale[]; posts: Post[]; partners: string[]; builders: Builder[]; trades: PublicTrade[]; staff: boolean }>({ owner: undefined, data: EMPTY, home: EMPTY, listings: [], forSale: [], posts: STARTER_POSTS, partners: [], builders: [], trades: [], staff: false });
   const version = useRef(0);
   const warned = useRef(false);
   const again = useRef<ReturnType<typeof setTimeout>>();
@@ -238,16 +253,17 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
       const posts = newestFirst([...(await call("news_posts") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), published: true }) as unknown as Post), ...STARTER_POSTS]);
       const partners = (await call("partner_list") as { id: string }[]).map((c) => c.id);
       const builders = (await call("builder_list") as Record<string, unknown>[]).map((r) => ({ ...fromRow(r), listed: true }) as unknown as Builder);
+      const trades = inOrder((await call("trade_list") as { id: string; shown: TradeContent; checks: PublicTrade["checks"] }[]).map(({ id, shown, checks }) => ({ ...shown, id, checks })));
       let [data, home, staff] = [EMPTY, EMPTY, false];
       if (userId) {
         await call("charge_rent");
-        const [tables, own, client, isStaff] = await Promise.all([Promise.all(LISTS.map(readAll)), call("tenant_home"), call("client_home"), call("is_staff")]);
+        const [tables, own, client, trade, isStaff] = await Promise.all([Promise.all(LISTS.map(readAll)), call("tenant_home"), call("client_home"), call("trade_home"), call("is_staff")]);
         data = toPortfolio(Object.fromEntries(LISTS.map((k, i) => [k, tables[i]])));
-        home = toPortfolio({ ...own, ...client });
+        home = toPortfolio({ ...own, ...client, ...trade });
         staff = isStaff === true;
       }
       // A newer load or a change made meanwhile wins over this one
-      if (mine === version.current) setState({ owner: userId, data, home, listings, forSale, posts, partners, builders, staff });
+      if (mine === version.current) setState({ owner: userId, data, home, listings, forSale, posts, partners, builders, trades, staff });
       warned.current = false;
     } catch {
       if (warned.current) return; // the timer below keeps trying
@@ -299,7 +315,7 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
     };
     const done = async (query: PromiseLike<{ error: unknown }>) => { const { error } = await query; if (error) throw error; };
     return {
-      live: true, ready: userId !== undefined && state.owner === userId, user: user ?? null, instant, data: current.data, home: current.home, listings: state.listings, forSale: state.forSale, posts: state.posts, partners: state.partners, builders: state.builders, staff: current.staff,
+      live: true, ready: userId !== undefined && state.owner === userId, user: user ?? null, instant, data: current.data, home: current.home, listings: state.listings, forSale: state.forSale, posts: state.posts, partners: state.partners, builders: state.builders, trades: state.trades, staff: current.staff,
       add: (key, row) => save(() => done(db.from(key).insert(Array.isArray(row) ? row.map(toRow) : toRow(row)))),
       update: (key, id, change) => save(async () => {
         const { data, error } = await db.from(key).update(toRow(change)).eq("id", id).select("id");
@@ -312,10 +328,11 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
         if (!data.length) throw new Error("Nothing was removed");
       }),
       // Nothing on the page changes until the note that uses the photo is saved, so there is nothing to load again
-      addPicture: async (accountId, src) => {
+      addPicture: async (of, src) => {
         const id = newId("f");
         try {
-          await done(db.from("pictures").insert({ id, account_id: accountId, src }));
+          if ("trade" in of) await call("add_trade_picture", { p_id: id, p_trade: of.trade, p_src: src });
+          else await done(db.from("pictures").insert({ id, account_id: of.account, src }));
           return id;
         } catch (error) {
           explain(error);
@@ -326,6 +343,10 @@ const LiveProvider = ({ children }: { children: ReactNode }) => {
       agree: (m) => save(() => call("client_agree", { p_milestone: m.id, p_seen: termsOf(m) })),
       objectTo: (id, reason) => save(() => call("client_object", { p_milestone: id, p_reason: reason })),
       answerObjection: (id, next) => save(() => call("client_answer_objection", { p_objection: id, p_next: next })),
+      savePortfolio: ({ id, name, trade, town, travel, about, since, skills, training, jobs, phone, people }) => save(() => call("save_portfolio", { p_id: id, p: { name, trade, town, travel, about, since, skills, training, jobs, phone, people } })),
+      sendPortfolio: (_, percent) => save(() => call("send_portfolio", { p_percent: percent })),
+      hidePortfolio: () => save(() => call("hide_portfolio")),
+      writeNote: (id, body, from) => save(() => call("trade_write", { p_trade: id, p_body: body, p_staff: from === "us" })),
       apply: (a) => save(() => call("apply_for_unit", { p_unit: a.unitId, p_name: a.name, p_email: a.email, p_income: a.income, p_credit: a.credit, p_late: a.late })),
       reportPaid: (lease) => save(() => call("tenant_report_payment", { p_lease: lease })),
       reportTicket: (lease, t) => save(() => call("tenant_report_ticket", { p_lease: lease, p_title: t.title, p_category: t.category, p_priority: t.priority, p_photo: t.photo })),

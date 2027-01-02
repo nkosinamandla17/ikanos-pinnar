@@ -2,6 +2,10 @@
 
 Homes to rent with 3D and AR tours, houses and checked stands for sale, guides to the papers needed to buy, build and change ownership, property lawyers, property news and videos, and accounts for clients abroad whose builds and properties the company manages. Behind them: a side for property owners (homes, leases, applications, repairs, rent, messages), a separate side for tenants, sales, client funds, a house planner, and a page that turns an uploaded floor plan, with up to three floors, into a 3D house in one of ten modern designs. Both houses can have any of 16 roof shapes, such as a hip, a butterfly or a planted flat roof. Each comes with a list of materials priced in US dollars, and can be seen full size on the stand through a phone.
 
+Two more pages help people who have no plan yet. `/plan-your-stand` takes the size and shape of a stand, typed or marked on its drawing, and shows houses that fit, what each costs and which one the site would choose. `/house-from-picture` takes a picture of a house, measures it with the corners and the door that someone marks, and shows a likely plan with the list of materials.
+
+Electricians, plumbers, builders and other trades make a free portfolio of their work, each in an account for their own trade (`/portfolio`). Staff help them by message, read it, record checks and put it online (`/portfolios`). Visitors find it on `/service-providers` and ask for someone there.
+
 Clients who build from abroad agree to each stage first, follow the work in a site diary, see every inspection, and approve each payment (`/build` explains it to visitors).
 
 Property owners and tenants have separate sides, each with its own menu and pages (`src/lib/role.ts`). A tenant gets in through an invitation link from the owner. Every property has its own code, such as `MSA-4K7P`, which is shown beside its name, found by every search box, and used by tenants as their payment reference.
@@ -17,7 +21,7 @@ Without a database connected, the app runs as a **demo**: made-up data, no login
 ### 1. Database and logins (Supabase)
 
 1. Create an account and a new project at https://supabase.com. Pick the region nearest your tenants.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql`, `supabase/building.sql` and last `supabase/realtime.sql`, in that order. The app needs the first five. The last makes changes show at once, instead of within 20 seconds. If you ran the others before `invitations.sql` or `building.sql` existed, run the missing ones now and then `realtime.sql` again. Homes you already have get a code, and tenants who already had access keep it.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it once. Then do the same with `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql`, `supabase/building.sql`, `supabase/service-providers.sql` and last `supabase/realtime.sql`, in that order. The app needs the first six. The last makes changes show at once, instead of within 20 seconds. If you ran the others before `invitations.sql`, `building.sql` or `service-providers.sql` existed, run the missing ones now and then `realtime.sql` again. Homes you already have get a code, and tenants who already had access keep it.
 3. Under **Authentication**, keep **Confirm email** switched on. Clients are matched to their account by confirmed email, so turning it off would let anyone claim one. Joining a home needs a confirmed email too.
 4. Copy `.env.example` to `.env.local`. Fill in the project URL and the **publishable** (anon) key from the project's API settings. Never use the secret or service_role key.
 5. Restart `npm run dev`, create your account, and add your first unit.
@@ -107,6 +111,23 @@ Settle these before you charge anyone:
 - **Say who pays you.** The site marks companies that pay commission, and clients see your fee before they approve it. Keep it that way.
 - Ask an accountant whether to add VAT.
 
+### 7. Before helping service providers
+
+1. Someone in a trade signs up on `/login` as **Service provider** and chooses the trade. They fill in their work, skills and photos, and can ask you for help on the way.
+2. When they send the portfolio, they agree to the commission of that day on work they get through the site. Making the portfolio itself is free.
+3. On **Service providers**, read it, record the checks you did, and press **Put it online**. If something is missing, send it back with a message. Changes they make later wait there until you have read them.
+4. A request from a customer reaches you first. Once you pass it on, the provider sees it on their own page.
+
+Settle these first:
+
+- Who in the team answers help messages, reads portfolios and does the checks. Visitors see which checks were done and which weren't.
+- We found no reliable source for who must register or license plumbers and electricians in Zimbabwe, so the site asks for papers and doesn't state a rule. Ask the council and ZERA, then put what you learn in `src/data/trade-papers.ts`.
+
+### 8. Before people rely on a stand plan
+
+- **Distances to the sides** of a stand are only a start (`usualGaps` in `src/lib/stand-plan.ts`). Every council sets its own, and we found no list that covers Zimbabwe. The page asks people to type theirs. If you have the numbers of a council, put them there.
+- A size from a picture is an estimate. On a picture of a house we know, 13.5 m wide, it gave 13.0 m. Nobody can see the rooms in a picture, so the plan is a suggestion, and the page says so.
+
 ## Who can see what
 
 - **Property owners** can read and change only what they own, and see the commission they owe. They can't open the tenants' side.
@@ -115,9 +136,10 @@ Settle these before you charge anyone:
 - **Anyone with an unused invitation link** sees the home's name and code, the tenant's name and the last day it works. After that, nothing.
 - **Staff** share property for sale, offers and client accounts. They can ask to spend a client's money, but not approve it. They also see all commission, including the unit, month and amount of rent other owners record.
 - **Clients** see their own accounts and offers, with the stages, inspections, diary and photos of their own build. Only they can agree to a stage, close an objection and approve spending. Payments can't be more than the money held, and lines can't be edited or deleted.
-- **Visitors** see advertised homes and property for sale, and can apply, make an offer or ask for a company. They see which companies pay commission, but not how much, and which checks you did on a builder. They never see a client's build.
+- **Service providers** can change only their own portfolio. They see requests that staff passed on, and the messages between them and staff. Their phone number, email address and the people to call never reach visitors.
+- **Visitors** see advertised homes and property for sale, and portfolios that staff put online, and can apply, make an offer or ask for a company. They see which companies pay commission, but not how much, and which checks you did on a builder. They never see a client's build.
 
-The database enforces this, not just the pages. See the top of `supabase/schema.sql`, `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql` and `supabase/building.sql`.
+The database enforces this, not just the pages. See the top of `supabase/schema.sql`, `supabase/sales-and-accounts.sql`, `supabase/commission.sql`, `supabase/invitations.sql`, `supabase/building.sql` and `supabase/service-providers.sql`.
 
 ## Where things are
 
@@ -134,6 +156,11 @@ The database enforces this, not just the pages. See the top of `supabase/schema.
 - `src/lib/sales.ts`: property checks, buying steps and client balances
 - `src/lib/commission.ts`: what earns commission. `supabase/commission.sql` does the same for the real database, so change both
 - `src/pages/FloorPlan.tsx`: turns an uploaded floor plan into a 3D house. `src/lib/read-plan.ts` finds the walls, doors and windows, `src/lib/open-plan.ts` opens pictures and PDFs and finds every floor on a sheet, `src/components/PlanSheet.tsx` lets people say which floor is which, and `src/tour/plan-house.ts` builds the house. The designs are listed in `src/lib/design.ts` and drawn by `src/tour/facade.ts`; their pictures are in `public/designs/`. Everything happens in the visitor's browser. The files in `public/pdf/` come from pdf.js, so copy them again when it is updated
+- `src/lib/layout.ts`: draws a plan for a house of any size: which rooms, where they go, and their walls, doors and windows. The next two pages use it, and `src/components/HouseStudy.tsx` shows the result in 3D, as a plan and as a list of materials
+- `src/pages/StandPlan.tsx`: what fits on a stand. `src/lib/stand-plan.ts` has the shapes, the distances and the choice between houses, and `src/lib/stand-worker.ts` runs it away from the page
+- `src/pages/HousePicture.tsx`: a house from a picture. `src/lib/house-photo.ts` measures it. The picture never leaves the device
+- `src/lib/trades.ts`: the trades with their skills, and the rules for a portfolio. `supabase/service-providers.sql` does the same for the real database, so change both
+- `src/data/trade-papers.ts`: papers and training for people in a trade, with where each fact comes from
 - `src/lib/prices.ts`: the price of every material in US dollars, with the shop or website and the day it was seen. Check them every month or two: change the price and its day together. `src/lib/bill.ts` works out how much of each a house needs, and how far the real cost may be off
 - `src/lib/works.ts`: the rules for stages, inspections, objections and builder checks. `supabase/building.sql` does the same for the real database, so change both
 - `src/data/money.ts`: who holds clients' money. Every page that speaks about it reads this file
@@ -155,7 +182,7 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
 
 ## Not included yet
 
-Card payments, bank transfers, emailed notices (people send invitation links and weekly summaries themselves), uploaded videos (the site diary takes links), photos of property for sale, legally binding e-signatures and real sensors. Scores and the assistant use written rules, not trained models. House planner projects are saved in the browser, not in the account. Tracked AR needs an Android phone with Chrome. An iPhone shows the house on the stand in its own viewer, where the house is placed by hand.
+Card payments, bank transfers, emailed notices (people send invitation links and weekly summaries themselves), uploaded videos (the site diary takes links), photos of property for sale, legally binding e-signatures and real sensors. Scores and the assistant use written rules, not trained models. House planner projects, stand plans and pictures of houses are saved in the browser, not in the account. Nothing reads a picture of a house by itself: people mark its corners. Tracked AR needs an Android phone with Chrome. An iPhone shows the house on the stand in its own viewer, where the house is placed by hand.
 
 ---
 

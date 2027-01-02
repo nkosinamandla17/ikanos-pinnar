@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Plus, TriangleAlert } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import TicketDialog, { PRIORITY_TONE, PRIORITY_WORD, PinnedPhoto } from "@/components/TicketDialog";
@@ -9,6 +10,7 @@ import { useArrival } from "@/hooks/use-arrival";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { addDays, showDate, today } from "@/lib/dates";
 import { money } from "@/lib/plan";
+import { FOR_REPAIR, TRADES } from "@/lib/trades";
 import { checkSensor, newId, type Sensor, type Ticket } from "@/lib/property";
 
 const ORDER = { urgent: 0, high: 1, normal: 2 };
@@ -29,7 +31,7 @@ const Trace = ({ sensor, alert }: { sensor: Sensor; alert: boolean }) => {
 };
 
 const Maintenance = () => {
-  const { data, add, update } = usePortfolio();
+  const { data, trades, add, update } = usePortfolio();
   const [adding, setAdding] = useState(false);
   useArrival((sent) => { if (sent.add) setAdding(true); });
   const [editing, setEditing] = useState<{ ticket: Ticket; step: "book" | "finish" | "photo" } | null>(null);
@@ -39,6 +41,8 @@ const Maintenance = () => {
   const done = data.tickets.filter((t) => t.status === "done").sort((a, b) => ((a.closed ?? "") < (b.closed ?? "") ? 1 : -1));
   const vendors = [...new Set(data.tickets.map((t) => t.vendor))].filter(Boolean);
   const checked = data.sensors.map((sensor) => ({ sensor, ...checkSensor(sensor) })).sort((a, b) => Number(b.alert) - Number(a.alert));
+
+  const able = editing ? trades.filter((t) => FOR_REPAIR[editing.ticket.category]?.includes(t.trade)).slice(0, 3) : [];
 
   const inspect = async (s: Sensor, usual: number, latest: number) => {
     const saved = await add("tickets", {
@@ -121,6 +125,7 @@ const Maintenance = () => {
           <form onSubmit={book} className="space-y-4">
             <Field id="vendor" name="vendor" label="Contractor" list="vendors" required pattern=".*\S.*" maxLength={80} defaultValue={editing.ticket.vendor} />
             <datalist id="vendors">{vendors.map((v) => <option key={v} value={v} />)}</datalist>
+            {able.length > 0 && <div className="rounded-xl bg-muted px-4 py-3"><p>Don't have anyone? These service providers do this work:</p><ul>{able.map((t) => <li key={t.id}><Link to={`/service-providers/${t.id}`} className="inline-flex min-h-12 items-center font-semibold underline underline-offset-4 lg:min-h-9">{t.name}, {TRADES[t.trade].label.toLowerCase()} in {t.town}</Link></li>)}</ul></div>}
             <Field id="visit" name="visit" label="Date" type="date" required min={today()} defaultValue={editing.ticket.visit && editing.ticket.visit >= today() ? editing.ticket.visit : addDays(today(), editing.ticket.priority === "urgent" ? 0 : 2)} />
             <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={() => setEditing(null)}>Cancel</Button><Button className="h-11">Save visit</Button></div>
           </form>

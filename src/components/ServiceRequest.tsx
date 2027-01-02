@@ -8,7 +8,7 @@ import type { Provider } from "@/data/providers";
 import { usePortfolio } from "@/hooks/use-portfolio";
 
 /** Asking for a company through us. This is how a job is traced back to the site, so commission can be paid on it. */
-const ServiceRequest = ({ company, partner, onClose }: { company: Pick<Provider, "id" | "name">; partner: boolean; onClose: () => void }) => {
+const ServiceRequest = ({ company, partner, direct = true, onClose }: { company: Pick<Provider, "id" | "name">; partner: boolean; /** Their own phone number or website is on the page too */ direct?: boolean; onClose: () => void }) => {
   const { live, user, requestService } = usePortfolio();
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -35,7 +35,7 @@ const ServiceRequest = ({ company, partner, onClose }: { company: Pick<Provider,
         <p className="rounded-xl bg-muted px-4 py-3">
           {partner
             ? `We share these details with ${company.name}. If you hire them, they pay us a commission.`
-            : `We don't have an agreement with ${company.name} yet. We'll ask them for one first, so an answer can take longer. If they agree, we share these details with them, and they pay us a commission if you hire them. You can also contact them yourself.`}
+            : `We don't have an agreement with ${company.name} yet. We'll ask them for one first, so an answer can take longer. If they agree, we share these details with them, and they pay us a commission if you hire them.${direct ? " You can also contact them yourself." : ""}`}
         </p>
         <div className="actions"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button className="h-11" disabled={busy}>Send request</Button></div>
       </form>

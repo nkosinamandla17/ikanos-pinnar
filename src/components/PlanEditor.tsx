@@ -142,7 +142,7 @@ const PlanEditor = ({ plan, rooms, below, onWalls, onUndo }: PlanEditorProps) =>
           className={`block select-none ${large ? "w-[220%] max-w-none" : "w-full"} ${tool === "wall" ? "cursor-crosshair touch-none" : "cursor-pointer"}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
         >
-          <image href={plan.picture} width={w} height={h} opacity={0.5} />
+          {plan.picture && <image href={plan.picture} width={w} height={h} opacity={0.5} />}
           {below?.map((x, i) => <line key={`below-${i}`} x1={x.a[0]} y1={x.a[1]} x2={x.b[0]} y2={x.b[1]} stroke="#7c3aed" strokeOpacity={0.55} strokeWidth={w / 260} strokeDasharray={`${w / 90} ${w / 140}`} pointerEvents="none" />)}
           {walls.map((x, i) => (
             <g key={i}>

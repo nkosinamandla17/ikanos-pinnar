@@ -1,8 +1,8 @@
 import type { Portfolio } from "@/lib/property";
 
 type Row = Record<string, unknown>;
-export const LISTS = ["units", "leases", "invites", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions", "milestones", "inspections", "objections", "updates", "builders"] as const satisfies (keyof Portfolio)[];
-export const EMPTY: Portfolio = { units: [], leases: [], invites: [], payments: [], tickets: [], applications: [], sensors: [], expenses: [], messages: [], sales: [], purchases: [], accounts: [], entries: [], posts: [], rates: [], partners: [], jobs: [], commissions: [], milestones: [], inspections: [], objections: [], updates: [], builders: [] };
+export const LISTS = ["units", "leases", "invites", "payments", "tickets", "applications", "sensors", "expenses", "messages", "sales", "purchases", "accounts", "entries", "posts", "rates", "partners", "jobs", "commissions", "milestones", "inspections", "objections", "updates", "builders", "trades"] as const satisfies (keyof Portfolio)[];
+export const EMPTY: Portfolio = { units: [], leases: [], invites: [], payments: [], tickets: [], applications: [], sensors: [], expenses: [], messages: [], sales: [], purchases: [], accounts: [], entries: [], posts: [], rates: [], partners: [], jobs: [], commissions: [], milestones: [], inspections: [], objections: [], updates: [], builders: [], trades: [] };
 
 const rename = (row: Row, name: (k: string) => string): Row => Object.fromEntries(Object.entries(row).map(([k, v]) => [name(k), v]));
 

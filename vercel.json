@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/:page(login|overview|units|applications|maintenance|payments|messages|sales|funds|commission|builds|builders|account|tenant)",
+      "source": "/:page(login|overview|units|applications|maintenance|payments|messages|sales|funds|commission|builds|builders|account|tenant|portfolio|portfolios)",
       "destination": "/app.html"
     },
     {
@@ -14,7 +14,11 @@
       "destination": "/app.html"
     },
     {
-      "source": "/:list(buy|news|tour|directory)/:id",
+      "source": "/portfolio/:part(requests|help)",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/:list(buy|news|tour|directory|service-providers|portfolios)/:id",
       "destination": "/app.html"
     }
   ],

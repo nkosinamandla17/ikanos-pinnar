@@ -3,10 +3,56 @@ import { withHistory } from "@/lib/commission";
 import { withRent, type Lease, type Portfolio, type RoomKind, type Ticket, type Unit } from "@/lib/property";
 import { BUY_STEPS, type CheckId, type Checks, type Entry, type Sale } from "@/lib/sales";
 import { toFeet, toSquareFeet } from "@/lib/units";
+import { contentOf, emptyTrade, type Trade } from "@/lib/trades";
 import type { Inspection, Milestone, SiteUpdate } from "@/lib/works";
 
 const unit = (id: string, code: string, name: string, address: string, beds: number, baths: number, area: number, rent: number, w: number, d: number, more: [RoomKind, number, number][]): Unit =>
   ({ id, code, name, address, beds, baths, sqft: toSquareFeet(area), rent, room: { w: toFeet(w), d: toFeet(d), h: toFeet(2.75), more: more.map(([kind, x, y]) => ({ kind, w: toFeet(x), d: toFeet(y) })) }, listed: true });
+
+/** Made-up service providers, one at each point on the way to the website */
+const sampleTrades = (day: string): Trade[] => {
+  const year = Number(day.slice(0, 4));
+  const trade = (id: string, daysAgo: number, rest: Partial<Trade>): Trade => ({ ...emptyTrade(id), phone: "+263 00 000 0000", created: addDays(day, -daysAgo), ...rest });
+  const shown = (t: Trade): Trade => ({ ...t, shown: contentOf(t) });
+  const checked = (daysAgo: number, ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { on: addDays(day, -daysAgo) }]));
+  const said = (from: "us" | "them", daysAgo: number, body: string) => ({ from, body, at: `${addDays(day, -daysAgo)}T09:20:00.000Z` });
+  return [
+    shown(trade("sample-electrical", 40, {
+      name: "Sample Electrical", trade: "electrician", town: "Harare", travel: "Norton, Ruwa", since: year - 5, email: "electrical@example.com",
+      about: "I am an electrician in Harare. I also work in Norton and Ruwa. I wire new houses and find faults in old ones, and I explain what I did before I leave.",
+      skills: ["House wiring", "Distribution boards", "Finding faults", "Borehole pumps"], training: [`Trade test Class 2, ${year - 2}`],
+      jobs: [
+        { id: "w1", title: "New distribution board", place: "Norton", year: year - 1, who: "customer", about: "The old board kept tripping. I split the stove and the geyser from the other circuits and labelled every switch.", photos: ["sample-board"] },
+        { id: "w2", title: "Lights in a new lounge", place: "Ruwa", year: year - 1, who: "customer", about: "", photos: ["sample-lamp"] },
+      ],
+      people: [{ name: "Ruth Sample", phone: "+263 00 000 0001" }, { name: "Peter Sample", phone: "+263 00 000 0002" }],
+      agreed: { percent: 5, on: addDays(day, -35) }, checks: checked(33, "identity", "training", "references"),
+      notes: [said("us", 33, "Your page is on the website. Send the link to people you have worked for.")],
+    })),
+    shown(trade("sample-brickwork", 20, {
+      name: "Sample Brickwork", trade: "builder", town: "Gweru", since: year - 1, email: "brickwork@example.com",
+      about: "I am a builder in Gweru, and I am just starting out. I learned bricklaying at college and now take on walls, paving and small repairs.",
+      skills: ["Brickwork", "Plastering", "Boundary walls", "Paving"], training: [`Bricklaying course, ${year - 1}`],
+      jobs: [{ id: "w1", title: "Training wall with a window opening", place: "Gweru", year: year - 1, who: "training", about: "Built in three days with two other students.", photos: ["sample-3", "sample-2"] }],
+      agreed: { percent: 5, on: addDays(day, -14) },
+    })),
+    trade("sample-plumbing", 6, {
+      name: "Sample Plumbing", trade: "plumber", town: "Bulawayo", since: year - 3, email: "plumbing@example.com",
+      about: "I am a plumber in Bulawayo. I have done this work for 3 years. I do taps and toilets, leaks and burst pipes and water tanks.",
+      skills: ["Taps and toilets", "Leaks and burst pipes", "Water tanks"],
+      jobs: [
+        { id: "w1", title: "New basin and tap", place: "Hillside, Bulawayo", year: year - 1, who: "customer", about: "", photos: ["sample-basin"] },
+        { id: "w2", title: "Tank stand and 5,000 litre tank", place: "Bulawayo", year: year - 1, who: "team", about: "I did the pipes. A welder made the stand.", photos: ["sample-tank"] },
+      ],
+      people: [{ name: "Grace Sample", phone: "+263 00 000 0003" }],
+      sent: addDays(day, -1), agreed: { percent: 5, on: addDays(day, -1) },
+    }),
+    trade("sample-tiling", 2, {
+      name: "Sample Tiling", trade: "tiler", town: "Mutare", since: year, email: "tiling@example.com", skills: ["Floor tiles", "Bathrooms"],
+      notes: [said("them", 1, "I only have photos from my uncle's house. May I use them, and can you help me write the text?")],
+    }),
+  ];
+};
 
 /** Example portfolio, dated around the day it is created. Every person and address is made up. */
 export const samplePortfolio = (day = today()): Portfolio => {
@@ -120,11 +166,13 @@ export const samplePortfolio = (day = today()): Portfolio => {
     partners: [
       { id: "sample-builder", name: "Sample Builders", category: "builder", percent: 5, since: addDays(day, -120), active: true },
       { id: "sample-tiles", name: "Sample Roofing Supplies", category: "supplier", percent: 3, since: addDays(day, -90), active: true },
+      { id: "sample-electrical", name: "Sample Electrical", category: "builder", percent: 5, since: addDays(day, -35), active: true },
     ],
     jobs: [
       { id: "j1", providerId: "sample-builder", name: "Tafadzwa Gora", email: "tafadzwa@example.com", phone: "+27 00 000 0000", place: "Ruwa", need: "A boundary wall around an 800 m² stand, with a sliding gate.", created: addDays(day, -1), status: "new", price: null },
       { id: "j2", providerId: "sample-tiles", name: "Memory Zulu", email: "memory@example.com", phone: "+263 00 000 0000", place: "Hillside, Bulawayo", need: "Roof tiles for a three-bedroom house, delivered.", created: addDays(day, -9), status: "passed", price: null },
       { id: "j3", providerId: "sample-builder", name: "Simba Mutasa", email: "simba@example.com", phone: "+44 0000 000000", place: "Marondera", need: "Foundation and slab for a two-bedroom cottage.", created: addDays(day, -25), status: "hired", price: 6200 },
+      { id: "j4", providerId: "sample-electrical", name: "Ruvimbo Chari", email: "ruvimbo@example.com", phone: "+263 00 000 0000", place: "Norton", need: "New lights and sockets in two rooms we added at the back.", created: addDays(day, -3), status: "passed", price: null },
     ],
     commissions: [],
     milestones: [
@@ -149,6 +197,7 @@ export const samplePortfolio = (day = today()): Portfolio => {
     builders: [
       { id: "sample-builder", name: "Sample Builders", town: "Harare", about: "A made-up builder, to show what a checked one looks like.", phone: "", works: ["Three-bedroom house in Ruwa, finished 2025", "Boundary wall and gate in Marondera, finished 2026"], checks: Object.fromEntries(["identity", "company", "references", "work", "body"].map((id) => [id, { on: addDays(day, -40) }])), listed: true },
     ],
+    trades: sampleTrades(day),
     expenses: Array.from({ length: 6 }, (_, i) => addMonths(first, -i)).flatMap((date, i) => [
       { id: `e-ins-${i}`, date, label: "Insurance", amount: 180 },
       { id: `e-tax-${i}`, date, label: "Council rates and water", amount: 520 },

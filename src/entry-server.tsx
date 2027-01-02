@@ -9,7 +9,7 @@ import App from "./App";
 export { SITE_URL } from "@/lib/seo";
 export { font };
 
-const SOURCES: Record<string, string> = { "/buy": "Buy", "/papers": "Papers", "/lawyers": "Lawyers", "/planner": "Index", "/floor-plan": "FloorPlan", "/stand": "Stand", "/build": "Build", "/directory": "Companies", "/news": "News" };
+const SOURCES: Record<string, string> = { "/buy": "Buy", "/papers": "Papers", "/lawyers": "Lawyers", "/planner": "Index", "/floor-plan": "FloorPlan", "/stand": "Stand", "/plan-your-stand": "StandPlan", "/house-from-picture": "HousePicture", "/build": "Build", "/directory": "Companies", "/service-providers": "Providers", "/news": "News" };
 
 /** Every page that is built in advance, for scripts/prerender.mjs */
 export const pages = async () => {
