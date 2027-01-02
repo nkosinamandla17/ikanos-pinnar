@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/kit";
 import { usePortfolio } from "@/hooks/use-portfolio";
+import { isSamplePicture } from "@/lib/pictures";
 
 /** Photos already fetched, so that opening something twice doesn't use data twice */
 const seen = new Map<string, string>();
@@ -25,10 +26,11 @@ const Picture = ({ id, alt, still = false }: { id: string; alt: string; still?: 
   }, [id, src, failed]);
 
   return (
-    <div ref={box} className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted">
+    <div ref={box} className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted [container-type:inline-size]">
       {src && still ? <img src={src} alt={alt} className="h-full w-full object-cover" /> : src ? <button type="button" className="h-full w-full" onClick={() => setLarge(true)} aria-label={`${alt}. Show it larger`}><img src={src} alt="" className="h-full w-full object-cover" /></button>
         : failed && still ? <p className="grid h-full place-items-center text-sm text-muted-foreground">Photo didn't load</p> : failed ? <button type="button" className="h-full w-full underline underline-offset-4" onClick={() => setFailed(false)}>Photo didn't load. Try again</button>
           : <p className="grid h-full place-items-center text-sm text-muted-foreground">Loading photo…</p>}
+      {src && isSamplePicture(id) && <span className="pointer-events-none absolute bottom-2 left-2 whitespace-nowrap rounded-full bg-black/75 px-2.5 py-0.5 text-xs font-medium text-white [@container(max-width:8.25rem)]:hidden">Sample photo</span>}
       {large && <Modal title="Photo" onClose={() => setLarge(false)}><img src={src} alt={alt} className="max-h-[70vh] w-full rounded-xl object-contain" /></Modal>}
     </div>
   );

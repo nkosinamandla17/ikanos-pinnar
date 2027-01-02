@@ -1,4 +1,4 @@
-import { ROOMS, type FloorPlan, type HousePlan, type Opening, type PlanWall, type RoomKind } from "@/lib/floor-plan";
+import { ROOMS, type FloorPlan, type HousePlan, type Opening, type PlanWall, type Plot, type RoomKind } from "@/lib/floor-plan";
 import { toFeet } from "@/lib/units";
 
 /**
@@ -371,14 +371,16 @@ const wallsOf = ({ rooms, links }: Layout["floors"][number]) => {
 };
 
 const CM = 100;
-/** The plan in the form the 3D house, the drawing and the list of materials work with */
-export const housePlanOf = (layout: Layout): HousePlan => {
+/** The plan in the form the 3D house, the drawing and the list of materials work with. `plot` is the stand, in the same metres as the rooms. */
+export const housePlanOf = (layout: Layout, plot?: Plot): HousePlan => {
   const boxes = layout.floors.flatMap((f) => f.rooms.map((r) => r.box));
   const [x0, y0] = [Math.min(...boxes.map((b) => b[0])) - 0.6, Math.min(...boxes.map((b) => b[1])) - 0.6];
   const [x1, y1] = [Math.max(...boxes.map((b) => b[2])) + 0.6, Math.max(...boxes.map((b) => b[3])) + 0.6];
   const p = ([x, y]: [number, number]): [number, number] => [(x - x0) * CM, (y - y0) * CM];
+  const feet = (x: number, y: number): [number, number] => [toFeet(x - x0), toFeet(y - y0)];
   return {
     sized: true,
+    ...(plot && { plot: { ...plot, corners: plot.corners.map(([x, y]) => feet(x, y)), later: plot.later && [...feet(plot.later[0], plot.later[1]), ...feet(plot.later[2], plot.later[3])] as const } as Plot }),
     floors: layout.floors.map((floor): FloorPlan => ({
       feet: toFeet(1) / CM, at: [0, 0], w: (x1 - x0) * CM, h: (y1 - y0) * CM, picture: "",
       walls: wallsOf(floor).map((w): PlanWall => ({ a: p(w.a), b: p(w.b), t: w.t * CM, openings: w.openings.map((o) => ({ ...o, at: o.at * CM, w: o.w * CM })) })),

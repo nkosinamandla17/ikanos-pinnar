@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import Choice from "@/components/Choice";
 import HouseModel from "@/components/HouseModel";
-import PlanHouse, { type View } from "@/components/PlanHouse";
+import PlanHouse from "@/components/PlanHouse";
 import RangeField from "@/components/RangeField";
 import ShareHouse from "@/components/ShareHouse";
 import SiteView from "@/components/SiteView";
 import { PageHead, Section } from "@/components/kit";
 import { arSupported, quickLook } from "@/lib/ar";
+import { VIEWS, type View } from "@/lib/house-views";
 import { DEFAULT_PLAN } from "@/lib/plan";
 import { footprint, houseCode, readHouse, type SharedHouse } from "@/lib/share-house";
 import { standHouse } from "@/lib/stand-house";
@@ -33,7 +34,9 @@ const Stand = () => {
 
   const [phone, setPhone] = useState<Phone>("looking");
   const [sending, setSending] = useState(false);
-  const [view, setView] = useState<View>({ angle: 330, tilt: 16, zoom: 1 });
+  const plot = "model" in what.house && what.house.model.plot;
+  const [view, setView] = useState<View>(plot ? VIEWS.stand : { angle: 330, tilt: 16, zoom: 1 });
+  const look = useMemo(() => ({ inside: false, evening: false, floor: 0, whole: !!plot }), [plot]);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [placed, setPlaced] = useState(false);
@@ -107,7 +110,7 @@ const Stand = () => {
           <div ref={drawn} className="min-w-0">
             {shared.kind === "plan"
               ? <HouseModel plan={shared.plan} angle={view.angle} onAngleChange={(angle) => setView({ ...view, angle })} dimensions label="The house in 3D" className="max-h-[60svh] w-full" />
-              : "model" in what.house && <PlanHouse key={code} model={what.house.model} look={{ inside: false, evening: false, floor: 0 }} view={view} onView={setView} label="The house in 3D" />}
+              : "model" in what.house && <PlanHouse key={code} model={what.house.model} look={look} view={view} onView={setView} label="The house in 3D" />}
             <div className="mx-auto mt-3 max-w-sm"><RangeField id="stand-turn" label="Turn the house, or drag it" value={view.angle} min={0} max={360} step={5} display={`${view.angle}°`} onChange={(angle) => setView({ ...view, angle })} /></div>
           </div>
           <div className="self-start rounded-3xl bg-card p-5 text-card-foreground">

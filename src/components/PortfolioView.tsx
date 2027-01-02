@@ -1,12 +1,11 @@
 import { CheckList } from "@/components/BuilderChecks";
 import Picture from "@/components/Picture";
 import { Section, Tag } from "@/components/kit";
-import { usePortfolio } from "@/hooks/use-portfolio";
+import { isSamplePicture } from "@/lib/pictures";
 import { TRADE_CHECKS, WHO, tradeChecks, type PublicTrade } from "@/lib/trades";
 
 /** A service provider's portfolio as visitors see it, below the name */
 const PortfolioView = ({ t }: { t: PublicTrade }) => {
-  const { live } = usePortfolio();
   const c = tradeChecks(t.checks);
   const certified = c.list.find((x) => x.id === "training")!.state === "done";
   return (
@@ -17,7 +16,7 @@ const PortfolioView = ({ t }: { t: PublicTrade }) => {
           {t.skills.length > 0 && <ul aria-label="The work they do" className="flex flex-wrap gap-2">{t.skills.map((s) => <li key={s} className="rounded-full border border-input px-4 py-1.5 font-medium">{s}</li>)}</ul>}
         </div>
       )}
-      <Section title="Finished work" note={`The photos and words are ${live ? "their own" : "made up for this demo"}. Each job says who it was for.`}>
+      <Section title="Finished work" note={`${t.jobs.some((j) => j.photos.some(isSamplePicture)) ? "The words are made up, and the photos show other people's work." : "The photos and words are their own."} Each job says who it was for.`}>
         {t.jobs.length ? (
           <ul className="grid gap-6 lg:grid-cols-2">
             {t.jobs.map((j) => (

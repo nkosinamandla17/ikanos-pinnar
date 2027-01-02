@@ -1,17 +1,18 @@
 import * as THREE from "three";
-import { ROOMS, lengthOf, type Kind, type PlanWall, type RoomKind } from "@/lib/floor-plan";
+import { ROOMS, lengthOf, type Kind, type PlanWall, type Plot, type RoomKind } from "@/lib/floor-plan";
 import type { Design } from "@/lib/design";
 import { depthAt, tilesOf, type Area } from "@/lib/outline";
 import type { Wall } from "@/lib/plan";
 import { coverOf, type RoofChoice } from "@/lib/roof";
 import { VERANDA, ground, roofShape, type P3, type RoofShape, type RoofSize, type Side } from "@/lib/roof-shape";
-import { showArea } from "@/lib/units";
+import { showArea, toMetres } from "@/lib/units";
 import { dispose, layFeet, lightFromGarden, scanned, solid } from "./assets";
 import { BASE, STOREY, alongOf, decks, dress, fence, frontDoor, frontOf, kitOf, roofTop, slabs, undersides, type Hole, type Kit, type Rail, type Stretch } from "./facade";
 import { buildTree, easel, foliage, interior } from "./house";
 import { furnish, readyFurniture } from "./furnish";
 import { beyond, edgeRuns, levelOf, type Level, type PlanFloor, type Zone } from "./levels";
 import { THICK, buildSlopes, collector, plantedTop, type Collector } from "./roofs";
+import { extentOf, layStand, sideMarks, treeSpots, wayOut, wayTo } from "./stand-ground";
 
 /** A house built from the walls of a floor plan, one list for each floor. Sizes are in feet; the bottom of the drawing faces +z, towards the viewer. */
 export interface PlanModel extends RoofChoice {
@@ -19,6 +20,8 @@ export interface PlanModel extends RoofChoice {
   floors: PlanFloor[];
   wall: Wall;
   design: Design;
+  /** The stand it is on, around the middle of the house. Without one it gets a small garden. */
+  plot?: Plot;
 }
 
 const HEAD = 7.4;
@@ -333,20 +336,44 @@ const buildOutside = (levels: Level[], model: PlanModel, kit: Kit, parts: Collec
   return { group, balconies, peak };
 };
 
-const buildGarden = (areas: Area[], doorways: Doorway[], box: Area, yard: number, under: number, side: [number, number], levels: Level[]) => {
+/** `trees` is how far from the house they may stand, so that none comes between it and someone looking from close by */
+const buildGarden = (areas: Area[], doorways: Doorway[], box: Area, yard: number, under: number, side: [number, number], levels: Level[], plot: Plot | undefined, trees: number) => {
   const group = new THREE.Group();
   const parts = collector();
   const [x0, z0, x1, z1] = [box[0] - yard, box[1] - yard, box[2] + yard, box[3] + yard];
   const grass = scanned("grass", { until: "#6f7f4a", color: "#a9cc84", roughness: 1 });
   const paving = scanned("tile", { until: "#c9c6bf", color: "#dadbdb", roughness: 0.8 });
   const dark = scanned("tile", { until: "#7b7e82", color: "#8d9195", roughness: 0.6 });
-  const lawn = solid(layFeet(lying([x0, z0, x1, z1], 0)), grass);
-  lawn.castShadow = false;
-  group.add(lawn, solid(new THREE.BoxGeometry(x1 - x0, 2, z1 - z0), new THREE.MeshStandardMaterial({ color: "#6b5a4a", roughness: 1 }), (x0 + x1) / 2, -1.02, (z0 + z1) / 2));
+  if (plot) group.add(layStand(plot, grass));
+  else {
+    const lawn = solid(layFeet(lying([x0, z0, x1, z1], 0)), grass);
+    lawn.castShadow = false;
+    group.add(lawn, solid(new THREE.BoxGeometry(x1 - x0, 2, z1 - z0), new THREE.MeshStandardMaterial({ color: "#6b5a4a", roughness: 1 }), (x0 + x1) / 2, -1.02, (z0 + z1) / 2));
+  }
   areas.forEach(([a, b, c, d], n) => parts.box(paving, [c - a + under * 2, 0.1 + n * 0.004, d - b + under * 2, (a + c) / 2, 0, (b + d) / 2]));
-  /** Paving from a door straight out to the edge of the plot */
+  /** Strips of ground that are already in use */
+  const ways: Area[] = plot?.later ? [plot.later] : [];
+  /** The drives. A footpath ends where it meets one. */
+  const drives: Area[] = [];
+  /** Paving from a door straight out to the edge of the plot. On a real stand it leads to the road. */
   const lane = ({ x, z, nx, nz }: Doorway, w: number, material: THREE.Material, gap: number) => {
-    const long = Math.abs(nx) > 0.7 ? (nx > 0 ? x1 - x : x - x0) : nz > 0 ? z1 - z : z - z0;
+    if (plot && nz > 0.7) {
+      const strips = wayOut(plot, x, z, w, plot.later ? [plot.later, ...areas] : areas);
+      ways.push(...strips);
+      if (!gap) drives.push(...strips);
+      for (const [a, b, c, end] of strips) {
+        const met = gap ? drives.filter((o) => a < o[2] && c > o[0] && b < o[3] && end > o[1]) : [];
+        const d = Math.min(end, ...met.map((o) => o[1]));
+        if (d - b < 0.5) break;
+        const along = c - a > w + 0.1;
+        const size = along ? c - a : d - b;
+        const count = gap ? Math.max(1, Math.round(size / 2.6)) : 1;
+        for (let i = 0; i < count; i++) parts.box(material, along ? [size / count - gap, 0.17, d - b, a + (size / count) * (i + 0.5), 0, (b + d) / 2] : [c - a, 0.17, size / count - gap, (a + c) / 2, 0, b + (size / count) * (i + 0.5)]);
+        if (met.length) break;
+      }
+      return;
+    }
+    const long = plot ? wayTo(plot, x, z, Math.abs(nx) > 0.7 ? Math.sign(nx) : 0, Math.abs(nx) > 0.7 ? 0 : Math.sign(nz)) : Math.abs(nx) > 0.7 ? (nx > 0 ? x1 - x : x - x0) : nz > 0 ? z1 - z : z - z0;
     const count = gap ? Math.max(1, Math.round((long - 2) / 2.6)) : 1;
     const step = (long - 0.6) / count;
     const [ax, az] = Math.abs(nx) > 0.7 ? [Math.sign(nx), 0] : [0, Math.sign(nz)];
@@ -361,11 +388,12 @@ const buildGarden = (areas: Area[], doorways: Doorway[], box: Area, yard: number
   const turned = door && (Math.abs(door.nx - side[0]) > 0.3 || Math.abs(door.nz - side[1]) > 0.3);
   const front = door && (turned ? { ...door, x: door.x + door.nx * 3.2, z: door.z + door.nz * 3.2, nx: side[0], nz: side[1] } : door);
   for (const d of outside) parts.box(paving, Math.abs(d.nx) > 0.7 ? [3, 0.4, d.w + 1.6, d.x + d.nx * 1.9, 0, d.z] : [d.w + 1.6, 0.4, 3, d.x, 0, d.z + d.nz * 1.9]);
-  if (front) lane(front, 4.6, paving, 0.45);
   const garages = doorways.filter((d) => d.fill === "garage");
   for (const g of garages) lane(g, g.w + 1.5, dark, 0);
+  if (front) lane(front, 4.6, paving, 0.45);
   const clear = (x: number, z: number, r: number) => [...garages, ...(front ? [front] : [])].every((d) => (Math.abs(d.nx) > 0.7 ? Math.abs(z - d.z) : Math.abs(x - d.x)) > r + d.w / 2 || (x - d.x) * d.nx + (z - d.z) * d.nz < 0);
-  ([[x0 + 5.5, z0 + 5.5, 1.1, 11], [x1 - 5.5, z0 + 6, 0.9, 47], [x0 + 5, z1 - 5, 0.52, 83], [x1 - 5, z1 - 5, 0.52, 29]] as const).forEach(([x, z, size, seed]) => { if (clear(x, z, 4)) group.add(buildTree(x, z, size, seed)); });
+  if (plot) treeSpots(plot, box, areas, ways).forEach(({ x, z, size }, n) => { if (Math.hypot(x, z) < trees) group.add(buildTree(x, z, size, 11 + n * 18)); });
+  else ([[x0 + 5.5, z0 + 5.5, 1.1, 11], [x1 - 5.5, z0 + 6, 0.9, 47], [x0 + 5, z1 - 5, 0.52, 83], [x1 - 5, z1 - 5, 0.52, 29]] as const).forEach(([x, z, size, seed]) => { if (clear(x, z, 4)) group.add(buildTree(x, z, size, seed)); });
   // Clipped shrubs along the front wall, away from the doors
   const shrubs: THREE.Vector4[] = [];
   for (const [a, , c, d] of areas.slice(0, 1)) for (let x = a + 1.5; x < c - 1; x += 2.6) {
@@ -428,6 +456,7 @@ export const raisePlanHouse = (model: PlanModel) => {
   return group;
 };
 
+export interface PlanLook { inside: boolean; evening: boolean; /** The floor to look into */ floor: number; /** From outside: the whole stand, with the length of its sides */ whole?: boolean }
 export interface PlanHouseView { onReady?: () => void }
 
 /** Shows the house in a canvas. The canvas keeps the shape its box gives it. */
@@ -444,10 +473,12 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
   lightFromGarden(scene, 1.9);
   let house = new THREE.Group();
   scene.add(house);
-  let look = { inside: false, evening: false, floor: 0 };
+  let look: PlanLook = { inside: false, evening: false, floor: 0 };
   let model: PlanModel | undefined;
   let names: { x: number; z: number; text: string; note: string; wide: number }[] = [];
-  let size = { reach: 30, top: 14, plot: 40 };
+  /** `plot` is what the picture shows, `all` how far the ground goes, and `home` where the house is */
+  let size = { reach: 30, top: 14, plot: 40, all: 40, home: [0, 0] as [number, number] };
+  const light = new THREE.Vector3();
   let view = { angle: 325, tilt: 24, zoom: 1 };
   const shapeNow = () => (canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 0);
 
@@ -459,7 +490,8 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
     // Far enough back that everything fits as it turns: a round piece of ground, with the house standing on it.
     // The near side looks larger, so the picture is also moved to put it all in the middle.
     const spots: [number, number, number][] = [];
-    for (const [r, y] of [[wide, 0], [size.reach, size.top]]) for (let a = 0; a < 12; a++) spots.push([Math.cos((a * Math.PI) / 6) * r, y, Math.sin((a * Math.PI) / 6) * r]);
+    const whole = size.home[0] !== 0 || size.home[1] !== 0;
+    for (const [r, y] of [[wide, 0], [whole ? wide * 0.75 : size.reach, size.top]]) for (let a = 0; a < 12; a++) spots.push([Math.cos((a * Math.PI) / 6) * r, y, Math.sin((a * Math.PI) / 6) * r]);
     let [away, shift] = [wide * 5, 0];
     for (let n = 0; n < 6; n++) {
       let [low, high, side] = [1e9, -1e9, 0];
@@ -475,13 +507,44 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
     away /= view.zoom;
     camera.position.set(0, up * away, back * away);
     camera.lookAt(0, 0, 0);
-    camera.near = Math.max(1, away - wide * 2.2);
-    camera.far = away + wide * 3;
+    camera.near = Math.max(1, away - Math.max(wide * 2.2, size.all * 1.1));
+    camera.far = away + Math.max(wide * 3, size.all * 1.2);
     camera.setViewOffset(1000 * aspect, 1000, 0, -shift * 500 * view.zoom, 1000 * aspect, 1000); // this also sets the shape of the picture
     camera.updateMatrixWorld();
   };
 
+  /** How long every side of the stand is, written beside it */
+  const sides = (c: CanvasRenderingContext2D, plot: Plot) => {
+    const turn = (-view.angle * Math.PI) / 180;
+    const place = (x: number, z: number) => {
+      const p = new THREE.Vector3(x + size.home[0], 0.3, z + size.home[1]).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).project(camera);
+      return [((p.x + 1) / 2) * canvas.width, ((1 - p.y) / 2) * canvas.height];
+    };
+    const font = Math.max(17, Math.min(30, canvas.width * 0.0165));
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const write = (text: string, x: number, y: number) => {
+      c.font = `600 ${font}px "Radio Canada", system-ui, sans-serif`;
+      const wide = c.measureText(text).width + font * 0.9;
+      const [px, py] = [Math.min(canvas.width - wide / 2 - 4, Math.max(wide / 2 + 4, x)), Math.min(canvas.height - font, Math.max(font, y))];
+      c.fillStyle = "rgba(20,20,20,0.9)";
+      c.beginPath();
+      c.roundRect(px - wide / 2, py - font * 0.8, wide, font * 1.6, font * 0.8);
+      c.fill();
+      c.fillStyle = "#ffffff";
+      c.fillText(text, px, py + font * 0.06);
+    };
+    for (const { x, z, ox, oz, feet, road } of sideMarks(plot)) {
+      const [[ax, ay], [bx, by]] = [place(x, z), place(x + ox * 8, z + oz * 8)];
+      const long = Math.hypot(bx - ax, by - ay) || 1;
+      const out = font * (road ? 1.3 : 1.7);
+      write(`${Number(toMetres(feet).toFixed(1))} m${road ? " along the road" : ""}`, ax + ((bx - ax) / long) * out, ay + ((by - ay) / long) * out);
+    }
+    if (plot.later) { const [a, b, d, e] = plot.later; const [x, y] = place((a + d) / 2, (b + e) / 2); write("Main house, later", x, y); }
+  };
+
   const labels = (c: CanvasRenderingContext2D) => {
+    if (look.whole && !look.inside && model?.plot) sides(c, model.plot);
     if (!look.inside) return;
     const turn = (-view.angle * Math.PI) / 180;
     const place = (x: number, z: number) => new THREE.Vector3(x, 1, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).project(camera);
@@ -512,7 +575,14 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
   const paper = easel(canvas, scene, camera, {
     aspect: () => (model ? shapeNow() : 0),
     lamp: () => ({ sun, sky, reach: size.plot, shade: 0, onGround: false }),
-    before: () => { aim(); house.rotation.y = (-view.angle * Math.PI) / 180; },
+    before: () => {
+      aim();
+      const turn = (-view.angle * Math.PI) / 180;
+      house.rotation.y = turn;
+      // The light follows the house, which isn't in the middle of its stand
+      sun.target.position.set(size.home[0], 0, size.home[1]).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+      sun.position.copy(light).add(sun.target.position);
+    },
     after: labels,
     onReady: () => { onReady?.(); void readyFurniture(); },
   });
@@ -542,7 +612,8 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
       const base = solid(layFeet(lying([box[0] - 2.5, box[1] - 2.5, box[2] + 2.5, box[3] + 2.5], 0)), upstairs ? scanned("tile", { until: "#c9c6bf", color: "#dadbdb", roughness: 0.8 }) : scanned("grass", { until: "#6f7f4a", color: "#a9cc84", roughness: 1 }));
       base.castShadow = false;
       house.add(base);
-      size = { reach: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 1.5, top: STOREY, plot: Math.hypot(box[2] - box[0] + 5, box[3] - box[1] + 5) / 2 };
+      const round = Math.hypot(box[2] - box[0] + 5, box[3] - box[1] + 5) / 2;
+      size = { reach: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + 1.5, top: STOREY, plot: round, all: round, home: [0, 0] };
       names = rooms.map((r) => ({ x: r.x, z: r.y, text: ROOMS[r.kind], note: showArea(r.area), wide: r.area }));
     } else {
       const { group, balconies, peak } = buildOutside(levels, model, kit, parts, all, doorways, front);
@@ -550,17 +621,27 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
       const veranda = model.roof === "bonnet";
       const yard = veranda ? YARD + VERANDA - 1 : YARD;
       const past = veranda ? VERANDA + 1 : balconies.length ? 3.5 : 1.5;
-      size = { reach: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + past, top: peak, plot: Math.hypot(box[2] - box[0] + yard * 2, box[3] - box[1] + yard * 2) / 2 };
-      house.add(group, buildGarden(levels[0].areas, doorways, box, yard, veranda ? VERANDA : 2.5, front, levels));
+      const near = Math.hypot(box[2] - box[0] + yard * 2, box[3] - box[1] + yard * 2) / 2;
+      const stand = model.plot && extentOf(model.plot);
+      const whole = stand && look.whole;
+      size = { reach: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 + past, top: peak, plot: whole ? stand.round : near, all: whole ? stand.round : stand ? stand.fromHouse : near, home: whole ? [-stand.middle[0], -stand.middle[1]] : [0, 0] };
+      house.add(group, buildGarden(levels[0].areas, doorways, box, yard, veranda ? VERANDA : 2.5, front, levels, model.plot, whole ? 1e9 : near * 1.35));
     }
     parts.into(house);
-    const spread = Math.max(size.plot, size.top) * 1.08;
+    // A whole stand turns around its own middle
+    if (size.home[0] || size.home[1]) {
+      const moved = new THREE.Group();
+      moved.add(...house.children);
+      moved.position.set(size.home[0], 0, size.home[1]);
+      house.add(moved);
+    }
+    const spread = Math.max(model.plot && !inside ? Math.min(size.all, Math.max(110, size.reach * 1.5)) : size.plot, size.top) * 1.08;
     sun.color.set(evening ? "#ffb066" : "#fff1da");
     sun.intensity = evening ? 1.5 : 2.6;
     sky.color.set(evening ? "#9db4e6" : "#ffffff");
     sky.intensity = evening ? 0.5 : 1.1;
     scene.environmentIntensity = evening ? 0.75 : 1.2; // the garden photo alone would tint white walls green
-    sun.position.set(-0.42, evening ? 0.45 : inside ? 1.5 : 0.8, 0.72).multiplyScalar(spread * 2);
+    light.set(-0.42, evening ? 0.45 : inside ? 1.5 : 0.8, 0.72).multiplyScalar(spread * 2);
     Object.assign(sun.shadow.camera, { left: -spread, right: spread, top: spread, bottom: -spread, near: 1, far: spread * 6 });
     sun.shadow.camera.updateProjectionMatrix();
     aim();
@@ -570,8 +651,8 @@ export const createPlanHouse = (canvas: HTMLCanvasElement, { onReady }: PlanHous
 
   return {
     setModel: (next: PlanModel) => { model = next; build(); },
-    setLook: (next: { inside: boolean; evening: boolean; floor: number }) => {
-      const same = next.inside === look.inside && next.evening === look.evening && (next.floor === look.floor || !next.inside);
+    setLook: (next: PlanLook) => {
+      const same = next.inside === look.inside && next.evening === look.evening && (next.floor === look.floor || !next.inside) && (!next.whole === !look.whole || next.inside);
       look = next;
       if (!same) build();
     },

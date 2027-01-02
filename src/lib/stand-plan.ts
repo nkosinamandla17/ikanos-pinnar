@@ -1,6 +1,6 @@
 import { billOf, sizesOfFloors } from "@/lib/bill";
 import { builtFloors } from "@/lib/built";
-import { spanOf } from "@/lib/floor-plan";
+import { spanOf, type Plot } from "@/lib/floor-plan";
 import type { HouseStyle } from "@/lib/house-style";
 import { LAYOUT, bestLayout, garageWide, housePlanOf, mirrored, usualArea, usualBaths, type Layout } from "@/lib/layout";
 import { money } from "@/lib/plan";
@@ -167,6 +167,13 @@ export interface Option {
   bad: string[];
   score: number;
 }
+/** The stand as it lies around a house on it, in the same metres as the rooms of that house */
+export const plotAround = ({ corners, road }: Stand, beside: Needs["corner"], { layout, place, later }: Pick<Option, "layout" | "place" | "later">): Plot => {
+  const rooms = layout.floors[0].rooms.map((r) => r.box);
+  // Rooms are measured to the middle of the walls, and the outside walls are 23 cm thick
+  const [x, y] = [Math.min(...rooms.map((b) => b[0])) - 0.115 - place.x, Math.max(...rooms.map((b) => b[3])) + 0.115 - place.y - place.d];
+  return { corners: corners.map(([a, b]) => [a + x, b + y]), road, beside, later: later && [later.x + x, later.y + y, later.x + later.w + x, later.y + later.d + y] };
+};
 export interface Answer { options: Option[]; /** Why something is missing */ notes: string[]; best: OptionId | null; why: string; /** Square metres where a house may stand */ room: number }
 export interface Question { stand: Stand; needs: Needs; style: HouseStyle; prices: OwnPrices }
 

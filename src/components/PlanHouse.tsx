@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import No3D from "@/components/No3D";
-import type { PlanModel, createPlanHouse } from "@/tour/plan-house";
+import type { View } from "@/lib/house-views";
+import type { PlanLook, PlanModel, createPlanHouse } from "@/tour/plan-house";
 
 const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** One dropped download shouldn't cost someone the 3D house */
@@ -13,10 +14,9 @@ const load3D = async () => {
   return import("@/tour/plan-house");
 };
 
-export interface View { angle: number; tilt: number; zoom: number }
 interface PlanHouseProps {
   model: PlanModel;
-  look: { inside: boolean; evening: boolean; /** The floor to look into */ floor: number };
+  look: PlanLook;
   view: View;
   onView: (view: View) => void;
   label: string;

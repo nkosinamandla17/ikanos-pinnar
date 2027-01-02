@@ -139,27 +139,49 @@ const fill = (w: number, h: number, ax: number, ay: number, bx: number, by: numb
   }
 };
 
+/** Cuts off what lies behind the viewer, such as the lawn they stand on */
+const inFront = (C: Float32Array, skinOf: ArrayLike<number>, count: number, far: (x: number, y: number, z: number) => number, least: number) => {
+  const deep = Float32Array.from({ length: count * 3 }, (_, i) => far(C[i * CORNER], C[i * CORNER + 1], C[i * CORNER + 2]));
+  if (deep.every((d) => d >= least)) return { C, skinOf, count };
+  const corners: number[] = [], skins: number[] = [];
+  for (let t = 0; t < count; t++) {
+    const kept: number[][] = [];
+    for (let n = 0; n < 3; n++) {
+      const [i, j] = [t * 3 + n, t * 3 + ((n + 1) % 3)];
+      const [p, q] = [i, j].map((k) => C.subarray(k * CORNER, (k + 1) * CORNER));
+      if (deep[i] >= least) kept.push([...p]);
+      if (deep[i] >= least !== deep[j] >= least) { const k = (least - deep[i]) / (deep[j] - deep[i]); kept.push(Array.from(p, (v, m) => v + (q[m] - v) * k)); }
+    }
+    for (let n = 2; n < kept.length; n++) { for (const v of [kept[0], kept[n - 1], kept[n]]) for (const x of v) corners.push(x); skins.push(skinOf[t]); }
+  }
+  return { C: Float32Array.from(corners), skinOf: skins, count: skins.length };
+};
+
 /** `rough` is for while the house is moving: its shadows are coarser */
 export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, w: number, h: number, { sun, sky, reach, shade, onGround }: Lamp, rough = false) => {
   const MAP = rough ? 512 : 1024;
   scene.updateMatrixWorld();
-  const { skins, corners: C, skinOf, casts, count } = collect(scene);
+  const all = collect(scene);
+  const { skins, casts } = all;
 
   /* The sun's view: how far its light gets before it hits something */
-  const L = sun.position.clone().normalize();
+  const aim = sun.target.position;
+  const L = sun.position.clone().sub(aim).normalize();
   const right = new THREE.Vector3(0, 1, 0).cross(L).normalize();
   const up = L.clone().cross(right);
   const span = sun.shadow.camera.right;
   const scale = MAP / 2 / span;
   const near = new Float32Array(MAP * MAP).fill(-1e9);
-  const sx = (x: number, y: number, z: number) => (x * right.x + y * right.y + z * right.z) * scale + MAP / 2;
-  const sy = (x: number, y: number, z: number) => (x * up.x + y * up.y + z * up.z) * scale + MAP / 2;
+  const [midX, midY] = [MAP / 2 - aim.dot(right) * scale, MAP / 2 - aim.dot(up) * scale];
+  const sx = (x: number, y: number, z: number) => (x * right.x + y * right.y + z * right.z) * scale + midX;
+  const sy = (x: number, y: number, z: number) => (x * up.x + y * up.y + z * up.z) * scale + midY;
   const sz = (x: number, y: number, z: number) => x * L.x + y * L.y + z * L.z;
-  for (let t = 0; t < count; t++) {
+  for (let t = 0; t < all.count; t++) {
     if (!casts[t]) continue;
+    const C = all.corners;
     const [p, q, r] = [t * 3 * CORNER, (t * 3 + 1) * CORNER, (t * 3 + 2) * CORNER];
     const [d0, d1, d2] = [sz(C[p], C[p + 1], C[p + 2]), sz(C[q], C[q + 1], C[q + 2]), sz(C[r], C[r + 1], C[r + 2])];
-    const cut = skins[skinOf[t]].cut?.levels[0];
+    const cut = skins[all.skinOf[t]].cut?.levels[0];
     fill(MAP, MAP, sx(C[p], C[p + 1], C[p + 2]), sy(C[p], C[p + 1], C[p + 2]), sx(C[q], C[q + 1], C[q + 2]), sy(C[q], C[q + 1], C[q + 2]), sx(C[r], C[r + 1], C[r + 2]), sy(C[r], C[r + 1], C[r + 2]), (i, n, a, da, b, db) => {
       for (const end = i + n; i < end; i++, a += da, b += db) {
         const c = 1 - a - b;
@@ -194,6 +216,7 @@ export const drawWithoutGraphics = (scene: THREE.Scene, camera: THREE.Perspectiv
   const depth = new Float32Array(w * h);
   const owner = new Int32Array(w * h).fill(-1);
   const M = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  const { C, skinOf, count } = inFront(all.corners, all.skinOf, all.count, (x, y, z) => M[3] * x + M[7] * y + M[11] * z + M[15], camera.near);
   const S = new Float32Array(count * 9); // for each corner: across, down, and one over the distance
   for (let i = 0; i < count * 3; i++) {
     const [x, y, z] = [C[i * CORNER], C[i * CORNER + 1], C[i * CORNER + 2]];

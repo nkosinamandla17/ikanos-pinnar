@@ -223,9 +223,21 @@ export interface FloorPlan {
   /** What people said a room is, by a spot inside it */
   names: { x: number; y: number; kind: RoomKind }[];
 }
+/** The stand a house is on, in feet, in the same place as its floors. The road lies along the front. */
+export interface Plot {
+  corners: Point[];
+  /** The side along the road, from this corner to the next one */
+  road: number;
+  /** A second road, when the stand is on a corner */
+  beside: "left" | "right" | null;
+  /** Left, back, right and front of the place kept for the main house, when this is a small one to start with */
+  later: [number, number, number, number] | null;
+}
 /** The floors of a house, from the ground up */
 export interface HousePlan {
   floors: FloorPlan[];
+  /** Only when someone told us the size of their stand */
+  plot?: Plot;
   /** Someone typed the real width, so the size is no longer a guess */
   sized?: boolean;
   /** Feet for each point of the sheet the floors came from, to add another floor from it at the same scale */
@@ -239,12 +251,23 @@ const isFloorPlan = (v: unknown): v is FloorPlan => {
   return !!p && [p.feet, p.w, p.h].every((n) => Number.isFinite(n) && n > 0) && isPoint(p.at) && typeof p.picture === "string" && Array.isArray(p.names) && p.names.every((n) => n && n.kind in ROOMS && Number.isFinite(n.x) && Number.isFinite(n.y))
     && Array.isArray(p.walls) && p.walls.every((w) => w && isPoint(w.a) && isPoint(w.b) && w.t > 0 && Array.isArray(w.openings) && w.openings.every((o) => o && ["door", "window", "gap"].includes(o.kind) && Number.isFinite(o.at) && o.w > 0));
 };
+/** 1,100 feet is the longest side of a stand people can type, and a little more */
+const isPlot = (v: unknown): v is Plot => {
+  const p = v as Plot;
+  return !!p && Array.isArray(p.corners) && p.corners.length > 2 && p.corners.length < 25 && p.corners.every((c) => isPoint(c) && c.every((n) => Math.abs(n) < 1500)) && p.corners[p.road] !== undefined
+    && (p.beside === null || p.beside === "left" || p.beside === "right") && (p.later === null || (Array.isArray(p.later) && p.later.length === 4 && p.later.every(Number.isFinite)));
+};
 export const isHousePlan = (v: unknown): v is HousePlan => {
   const h = v as HousePlan;
-  return !!h && Array.isArray(h.floors) && h.floors.length > 0 && h.floors.length <= FLOORS.length && h.floors.every(isFloorPlan);
+  return !!h && Array.isArray(h.floors) && h.floors.length > 0 && h.floors.length <= FLOORS.length && h.floors.every(isFloorPlan) && (h.plot === undefined || isPlot(h.plot));
 };
-/** Makes the whole house larger or smaller */
-export const resized = (house: HousePlan, k: number): HousePlan => ({ ...house, sheet: house.sheet && house.sheet * k, floors: house.floors.map((f) => ({ ...f, feet: f.feet * k, at: [f.at[0] * k, f.at[1] * k] })) });
+/** The same stand somewhere else */
+export const movedPlot = ({ corners, later, ...rest }: Plot, [x, y]: Point): Plot => ({ ...rest, corners: corners.map(([a, b]): Point => [a + x, b + y]), later: later && [later[0] + x, later[1] + y, later[2] + x, later[3] + y] });
+/** Makes the whole house larger or smaller. Its stand keeps its size, and stays around the middle of the house. */
+export const resized = (house: HousePlan, k: number): HousePlan => {
+  const middle = house.plot && middleOf(house.floors.flatMap(inFeet));
+  return { ...house, sheet: house.sheet && house.sheet * k, ...(house.plot && middle && { plot: movedPlot(house.plot, [middle[0] * (k - 1), middle[1] * (k - 1)]) }), floors: house.floors.map((f) => ({ ...f, feet: f.feet * k, at: [f.at[0] * k, f.at[1] * k] })) };
+};
 /** The same layout again for the floor above. Doors that lead outside become windows there. */
 export const copyAbove = (floor: FloorPlan): FloorPlan => {
   const shape = shapeOf(floor.walls);

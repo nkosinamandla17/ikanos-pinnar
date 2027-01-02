@@ -1,5 +1,5 @@
 import { DESIGNS, type Design } from "@/lib/design";
-import { FLOORS, ROOMS, inFeet, isHousePlan, middleOf, moved, spanOf, type HousePlan, type Kind, type PlanWall, type RoomKind } from "@/lib/floor-plan";
+import { FLOORS, ROOMS, inFeet, isHousePlan, middleOf, moved, spanOf, type HousePlan, type Kind, type PlanWall, type Plot, type RoomKind } from "@/lib/floor-plan";
 import { LIMITS, WALLS, isPlan, type Plan, type Wall } from "@/lib/plan";
 import { colourOf, coverOf, isRoofChoice, type RoofChoice } from "@/lib/roof";
 import { toFeet, toMetres } from "@/lib/units";
@@ -67,7 +67,22 @@ export const houseCode = (shared: SharedHouse): string => {
     out.add(names.length);
     for (const n of names) { out.signed((n.x * feet + at[0] - cx) * CM); out.signed((n.y * feet + at[1] - cy) * CM); out.add(ROOM_KINDS.indexOf(n.kind)); }
   });
-  return ["f", look.design, ...styleOf(look), toText(out.bytes)].join(".");
+  return ["f", look.design, ...styleOf(look), toText(out.bytes), ...(house.plot ? [plotCode(house.plot, [cx, cy])] : [])].join(".");
+};
+
+const BESIDE = [null, "left", "right"] as const;
+/** The stand around the middle of the house */
+const plotCode = ({ corners, road, beside, later }: Plot, [cx, cy]: [number, number]) => {
+  const out = writer();
+  out.add(corners.length); out.add(road); out.add(BESIDE.indexOf(beside)); out.add(later ? 1 : 0);
+  for (const [x, y] of [...corners, ...(later ? [[later[0], later[1]], [later[2], later[3]]] : [])]) { out.signed((x - cx) * CM); out.signed((y - cy) * CM); }
+  return toText(out.bytes);
+};
+const readPlot = (text: string): Plot => {
+  const read = reader(toBytes(text));
+  const [many, road, beside, later] = [read.count(24), read.count(23), read.count(2), read.count(1)];
+  const spot = (): [number, number] => [read.signed() / CM, read.signed() / CM];
+  return { corners: Array.from({ length: many }, spot), road, beside: BESIDE[beside], later: later ? [...spot(), ...spot()] : null };
 };
 
 /** Null when the link was cut off or changed */
@@ -82,7 +97,7 @@ export const readHouse = (code: string): SharedHouse | null => {
       return isPlan(plan) ? { kind: "plan", plan } : null;
     }
     if (part[0] !== "f") return null;
-    const [, design, roof, cover, roofColour, wall, data] = part;
+    const [, design, roof, cover, roofColour, wall, data, stand] = part;
     const look = { design, roof, cover, roofColour, wall } as Look;
     if (!(design in DESIGNS) || !(wall in WALLS) || !isRoofChoice(look)) return null;
     const read = reader(toBytes(data));
@@ -99,7 +114,7 @@ export const readHouse = (code: string): SharedHouse | null => {
       const names = Array.from({ length: read.count(200) }, () => ({ x: read.signed() / CM, y: read.signed() / CM, kind: ROOM_KINDS[read.next()] }));
       return { walls, feet: 1, at: [0, 0] as [number, number], w: 1, h: 1, picture: "", names };
     });
-    const house: HousePlan = { floors, sized: true };
+    const house: HousePlan = { floors, sized: true, ...(stand && { plot: readPlot(stand) }) };
     // Nobody builds a house of 100 metres, but a changed link could ask the phone to draw one
     const size = Math.max(...floors.flatMap((f) => spanOf(f.walls)));
     return isHousePlan(house) && floors[0].walls.length > 2 && size > 6 && size < 330 ? { kind: "floors", house, look } : null;

@@ -64,9 +64,14 @@ const Providers = () => {
         </Section>
 
         <section id="join" aria-labelledby="join-title" className="rounded-[2rem] bg-secondary px-6 py-10 text-secondary-foreground sm:px-10 lg:py-14">
-          <h2 id="join-title" className="max-w-[20ch] font-display text-[clamp(2.25rem,4.2vw,3.25rem)] leading-[1.08]">Do you do this work? Show people what you can do.</h2>
-          <p className="mt-4 max-w-[60ch] text-lg">For electricians, plumbers, builders, contractors and other trades who want their first or next customers. You don't need a registered company or paying customers to start.</p>
-          <ol className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid items-center gap-8 md:grid-cols-[1fr_16rem] lg:grid-cols-[1fr_19rem] lg:gap-14">
+            <div>
+              <h2 id="join-title" className="max-w-[20ch] font-display text-[clamp(2.25rem,4.2vw,3.25rem)] leading-[1.08]">Do you do this work? Show people what you can do.</h2>
+              <p className="mt-4 max-w-[60ch] text-lg">For electricians, plumbers, builders, contractors and other trades who want their first or next customers. You don't need a registered company or paying customers to start.</p>
+            </div>
+            <img src={`${import.meta.env.BASE_URL}samples/builder.webp`} width={800} height={1000} loading="lazy" alt="Someone in blue work clothes, arms folded, in front of a brick house that is still being built" className="aspect-[4/3] w-full rounded-3xl object-cover object-[50%_35%] md:aspect-[4/5]" />
+          </div>
+          <ol className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
             {STEPS.map(([name, text], i) => <li key={name}><span aria-hidden className="grid h-10 w-10 place-items-center rounded-full bg-white text-lg font-bold text-black">{i + 1}</span><h3 className="mt-4 text-xl font-semibold">{name}</h3><p className="mt-1">{text}</p></li>)}
           </ol>
           <h3 className="mb-4 mt-12 text-xl font-semibold">Choose your trade to open your account{!live && ". In this demo it is saved in your browser only"}</h3>

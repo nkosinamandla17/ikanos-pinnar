@@ -1,4 +1,4 @@
-import { builtFloors, roomSpots } from "@/lib/built";
+import { builtFloors, builtPlot, roomSpots } from "@/lib/built";
 import { middleOf, spanOf, type PlanWall } from "@/lib/floor-plan";
 import { floorArea } from "@/lib/plan";
 import type { SharedHouse } from "@/lib/share-house";
@@ -20,5 +20,5 @@ export const standHouse = (shared: SharedHouse): StandHouse & { /** Square metre
   const { house, look } = shared;
   const built = builtFloors(house.floors);
   const [[cx, cz], [across, down]] = [middleOf(built[0].walls), spanOf(built[0].walls)];
-  return { house: { model: { ...look, floors: roomSpots(built) } }, floors: built.map((f) => f.walls), box: [cx - across / 2, cz - down / 2, cx + across / 2, cz + down / 2], area: Math.round(toSquareMetres(built.reduce((sum, f) => sum + f.area, 0))) };
+  return { house: { model: { ...look, floors: roomSpots(built), plot: builtPlot(house) } }, floors: built.map((f) => f.walls), box: [cx - across / 2, cz - down / 2, cx + across / 2, cz + down / 2], area: Math.round(toSquareMetres(built.reduce((sum, f) => sum + f.area, 0))) };
 };

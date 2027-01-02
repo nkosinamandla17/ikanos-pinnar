@@ -14,7 +14,7 @@ import { usePrices } from "@/hooks/use-prices";
 import { useStored } from "@/hooks/use-stored";
 import { isHouseStyle, styled, type HouseStyle } from "@/lib/house-style";
 import { money } from "@/lib/plan";
-import { areaOf, crosses, groundOf, lShape, rectangle, sideLengths, traced, uneven, usualGaps, type Compass, type Cut, type Needs, type Option, type OptionId, type Question, type Spot, type Stand } from "@/lib/stand-plan";
+import { areaOf, crosses, groundOf, lShape, plotAround, rectangle, sideLengths, traced, uneven, usualGaps, type Compass, type Cut, type Needs, type Option, type OptionId, type Question, type Spot, type Stand } from "@/lib/stand-plan";
 
 type Shape = "rectangle" | "uneven" | "corner" | "picture";
 const SHAPES: { value: Shape; label: string }[] = [{ value: "rectangle", label: "Rectangle" }, { value: "uneven", label: "Uneven sides" }, { value: "corner", label: "L-shape" }, { value: "picture", label: "From a picture" }];
@@ -103,6 +103,10 @@ const StandPlan = () => {
   const same = chosen && JSON.stringify(chosen.layout.brief);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const layout = useMemo(() => chosen?.layout, [same]);
+  // The 3D house stands on the stand people typed, in the place the drawing shows
+  const around = chosen && stand && JSON.stringify([stand, needs.corner, chosen.place, chosen.later, same]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const plot = useMemo(() => (chosen && stand ? plotAround(stand, needs.corner, chosen) : undefined), [around]);
 
   const setSize = (part: Partial<Sizes>) => change({ sizes: { ...sizes, ...part } });
   const go = (to: typeof list) => requestAnimationFrame(() => { to.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); to.current?.focus({ preventScroll: true }); });
@@ -222,7 +226,7 @@ const StandPlan = () => {
 
       {ready && stand && chosen && layout && (
         <div ref={study} tabIndex={-1} className="scroll-mt-20 outline-none">
-          <HouseStudy layout={layout} style={style} onStyle={(next) => change({ style: next })} title={chosen.title} file="for my stand" planTitle="The plan of this house" planNote="Our suggestion of rooms that suit this size. Change any wall or room, or show it to your architect as a start.">
+          <HouseStudy layout={layout} plot={plot} style={style} onStyle={(next) => change({ style: next })} title={chosen.title} file="for my stand" planTitle="The plan of this house" planNote="Our suggestion of rooms that suit this size. Change any wall or room, or show it to your architect as a start.">
             {options.length > 1 && <Choice legend="Which house" name="stand-option" value={chosen.id} onChange={(id) => change({ picked: id })} options={options.map((o) => ({ value: o.id, label: SHORT[o.id] }))} />}
           </HouseStudy>
         </div>

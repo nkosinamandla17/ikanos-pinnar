@@ -6,25 +6,26 @@ import Bill, { Between } from "@/components/Bill";
 import Choice from "@/components/Choice";
 import DesignPicker from "@/components/DesignPicker";
 import PlanDrawing from "@/components/PlanDrawing";
-import PlanHouse, { type View } from "@/components/PlanHouse";
+import PlanHouse from "@/components/PlanHouse";
 import RoofPicker from "@/components/RoofPicker";
 import { Section } from "@/components/kit";
 import { usePrices } from "@/hooks/use-prices";
 import { billOf, sizesOfFloors } from "@/lib/bill";
-import { builtFloors, roomSpots } from "@/lib/built";
+import { builtFloors, builtPlot, roomSpots } from "@/lib/built";
 import { DESIGNS, choicesOf } from "@/lib/design";
-import { FLOORS, spanOf } from "@/lib/floor-plan";
+import { FLOORS, spanOf, type Plot } from "@/lib/floor-plan";
 import type { HouseStyle } from "@/lib/house-style";
+import { VIEWS, seenOptions, type Seen, type View } from "@/lib/house-views";
 import { housePlanOf, type Layout } from "@/lib/layout";
 import { WALLS, money, type Wall } from "@/lib/plan";
 import { coverOf } from "@/lib/roof";
 import { houseCode, standPath } from "@/lib/share-house";
 import { toSquareMetres } from "@/lib/units";
 
-const VIEWS: Record<"outside" | "inside", View> = { outside: { angle: 335, tilt: 14, zoom: 1 }, inside: { angle: 340, tilt: 52, zoom: 1 } };
-
 interface HouseStudyProps {
   layout: Layout;
+  /** The stand around it, in the same metres as the rooms */
+  plot?: Plot;
   style: HouseStyle;
   onStyle: (style: HouseStyle) => void;
   title: string;
@@ -37,22 +38,23 @@ interface HouseStudyProps {
 }
 
 /** A house we worked out: in 3D, as a plan, and with everything it takes to build */
-const HouseStudy = ({ layout, style, onStyle, title, file, planTitle, planNote, children }: HouseStudyProps) => {
-  const [inside, setInside] = useState(false);
+const HouseStudy = ({ layout, plot, style, onStyle, title, file, planTitle, planNote, children }: HouseStudyProps) => {
+  const [seen, setSeen] = useState<Seen>(plot ? "stand" : "outside");
+  const inside = seen === "inside", whole = seen === "stand" && !!plot;
   const [evening, setEvening] = useState(false);
-  const [view, setView] = useState<View>(VIEWS.outside);
+  const [view, setView] = useState<View>(VIEWS[seen]);
   const [picked, setPicked] = useState(0);
   const [own, setOwn] = usePrices();
-  const house = useMemo(() => housePlanOf(layout), [layout]);
+  const house = useMemo(() => housePlanOf(layout, plot), [layout, plot]);
   const built = useMemo(() => builtFloors(house.floors), [house]);
   const { design, roof, cover, roofColour, wall, quality } = style;
-  const model = useMemo(() => ({ floors: roomSpots(built), design, roof, cover, roofColour, wall }), [built, design, roof, cover, roofColour, wall]);
+  const model = useMemo(() => ({ floors: roomSpots(built), plot: builtPlot(house), design, roof, cover, roofColour, wall }), [built, house, design, roof, cover, roofColour, wall]);
   const floor = Math.min(picked, built.length - 1);
-  const look = useMemo(() => ({ inside, evening, floor }), [inside, evening, floor]);
+  const look = useMemo(() => ({ inside, evening, floor, whole }), [inside, evening, floor, whole]);
   const bill = useMemo(() => billOf(sizesOfFloors(built, { roof }, spanOf(built[0].walls)), { wall, cover: coverOf({ roof, cover }), quality }, own), [built, roof, cover, wall, quality, own]);
   const total = Math.round(toSquareMetres(built.reduce((sum, f) => sum + f.area, 0)));
   const several = built.length > 1;
-  const show = (to: "outside" | "inside") => { setInside(to === "inside"); setView(VIEWS[to]); };
+  const show = (to: Seen) => { setSeen(to); setView(VIEWS[to]); };
 
   return (
     <>
@@ -61,10 +63,10 @@ const HouseStudy = ({ layout, style, onStyle, title, file, planTitle, planNote, 
           <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             <h2 className="font-display text-[clamp(2rem,3.6vw,3rem)] leading-none">{title}</h2>
             <div className="-mx-2 mt-3 sm:mx-0">
-              <PlanHouse model={model} look={look} view={view} onView={setView} label={inside ? `Inside of the ${FLOORS[floor].toLowerCase()}: ${built[floor].rooms.length} rooms` : `Outside of the house in the ${DESIGNS[design].label} design, ${total} square metres on ${built.length} floor${several ? "s" : ""}`} />
+              <PlanHouse model={model} look={look} view={view} onView={setView} label={inside ? `Inside of the ${FLOORS[floor].toLowerCase()}: ${built[floor].rooms.length} rooms` : `${whole ? "The whole stand from above, with" : "Outside of"} the house in the ${DESIGNS[design].label} design, ${total} square metres on ${built.length} floor${several ? "s" : ""}`} />
             </div>
             <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              <Choice legend="Look at" name="study-look" value={inside ? "inside" : "outside"} onChange={show} options={[{ value: "outside", label: "Outside" }, { value: "inside", label: "Inside, roof off" }]} />
+              <Choice legend="Look at" name="study-look" value={seen} onChange={show} options={seenOptions(!!plot)} />
               <Choice legend="Light" name="study-light" value={evening ? "evening" : "day"} onChange={(v) => setEvening(v === "evening")} options={[{ value: "day", label: "Day" }, { value: "evening", label: "Evening" }]} />
               {inside && several && <div className="sm:col-span-2"><Choice legend="Which floor to look into" name="study-floor" value={String(floor)} onChange={(f) => setPicked(Number(f))} options={built.map((_, i) => ({ value: String(i), label: FLOORS[i] }))} /></div>}
             </div>

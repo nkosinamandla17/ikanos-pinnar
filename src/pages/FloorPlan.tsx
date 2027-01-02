@@ -8,7 +8,7 @@ import Bill, { Between } from "@/components/Bill";
 import Choice from "@/components/Choice";
 import DesignPicker from "@/components/DesignPicker";
 import PlanEditor from "@/components/PlanEditor";
-import PlanHouse, { type View } from "@/components/PlanHouse";
+import PlanHouse from "@/components/PlanHouse";
 import PlanSheet from "@/components/PlanSheet";
 import RangeField from "@/components/RangeField";
 import RoofPicker from "@/components/RoofPicker";
@@ -16,10 +16,11 @@ import { Modal, Section, SelectField } from "@/components/kit";
 import { usePrices } from "@/hooks/use-prices";
 import { useStored } from "@/hooks/use-stored";
 import { billOf, sizesOfFloors } from "@/lib/bill";
-import { builtFloors, roomSpots } from "@/lib/built";
+import { builtFloors, builtPlot, roomSpots } from "@/lib/built";
 import { DESIGNS, choicesOf } from "@/lib/design";
 import { FLOORS, ROOMS, copyAbove, fromOldPlan, inFeet, isHousePlan, resized, spanOf, standOn, type FloorPlan as Floor, type HousePlan, type Kind, type RoomKind } from "@/lib/floor-plan";
 import { isHouseStyle, styled, type HouseStyle } from "@/lib/house-style";
+import { VIEWS, seenOptions, type Seen, type View } from "@/lib/house-views";
 import type { Found, OpenPlan } from "@/lib/open-plan";
 import { WALLS, money, type Wall } from "@/lib/plan";
 import { coverOf } from "@/lib/roof";
@@ -27,7 +28,6 @@ import { houseCode, standPath } from "@/lib/share-house";
 import { showArea, showLength, toFeet, toMetres, toSquareMetres } from "@/lib/units";
 
 const isSaved = (v: unknown): v is HousePlan | null => v === null || isHousePlan(v);
-const VIEWS: Record<"outside" | "inside", View> = { outside: { angle: 335, tilt: 16, zoom: 1 }, inside: { angle: 340, tilt: 52, zoom: 1 } };
 /** Where plans were kept before a house could have different floors */
 const OLD = "ikainos-floor-plan-1";
 
@@ -49,7 +49,9 @@ const FloorPlan = () => {
   const [adding, setAdding] = useState(false);
   const [past, setPast] = useState<HousePlan[]>([]);
   const [picked, setFloor] = useState(0);
-  const [inside, setInside] = useState(false);
+  const [asked, setSeen] = useState<Seen>("outside");
+  const seen = asked === "stand" && !plan?.plot ? "outside" : asked;
+  const inside = seen === "inside", whole = seen === "stand";
   const [evening, setEvening] = useState(false);
   const [view, setView] = useState<View>(VIEWS.outside);
   const [over, setOver] = useState(false);
@@ -82,6 +84,8 @@ const FloorPlan = () => {
     setPlan(sent.house);
     if (isHouseStyle(sent.style)) setStyle(sent.style);
     setSource(null); setPast([]); setFloor(0); setWidth(null);
+    const first = sent.house.plot ? "stand" : "outside";
+    setSeen(first); setView(VIEWS[first]);
     // Not again after a reload, when people may have changed it
     navigate(".", { replace: true, state: null });
     if (before) toast("This house takes the place of the plan you had here.", { action: { label: "Undo", onClick: () => { setPlan(before); setStyle(look); } } });
@@ -94,7 +98,7 @@ const FloorPlan = () => {
 
   const start = (next: HousePlan, from: { open: OpenPlan; found: Found[] }) => {
     setPast(plan && source ? [...past, plan] : []);
-    setPlan(next); setSource(from); setWidth(null); setInside(false); setFloor(0); setView(VIEWS.outside);
+    setPlan(next); setSource(from); setWidth(null); setSeen("outside"); setFloor(0); setView(VIEWS.outside);
     requestAnimationFrame(() => result.current?.focus({ preventScroll: true }));
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -161,8 +165,9 @@ const FloorPlan = () => {
 
   const built = useMemo(() => builtFloors(floors), [floors]);
   const { design, roof, cover, roofColour, wall, quality } = style;
-  const model = useMemo(() => ({ floors: roomSpots(built), design, roof, cover, roofColour, wall }), [built, design, roof, cover, roofColour, wall]);
-  const look = useMemo(() => ({ inside, evening, floor }), [inside, evening, floor]);
+  const plot = useMemo(() => (plan ? builtPlot(plan) : undefined), [plan]);
+  const model = useMemo(() => ({ floors: roomSpots(built), plot, design, roof, cover, roofColour, wall }), [built, plot, design, roof, cover, roofColour, wall]);
+  const look = useMemo(() => ({ inside, evening, floor, whole }), [inside, evening, floor, whole]);
   const [own, setOwn] = usePrices();
   const sizes = useMemo(() => (built.length ? sizesOfFloors(built, { roof }, spanOf(built[0].walls)) : null), [built, roof]);
   const bill = useMemo(() => sizes && billOf(sizes, { wall, cover: coverOf({ roof, cover }), quality }, own), [sizes, wall, roof, cover, quality, own]);
@@ -248,7 +253,7 @@ const FloorPlan = () => {
     if (metres >= 3 && metres <= 60 && across > 0) change({ ...resized(plan, toFeet(metres) / across), sized: true });
   };
   const nameRoom = (id: number, kind: RoomKind) => changeFloor({ names: now.rooms.map((r) => ({ ...now.toPicture(r.x, r.y), kind: r.id === id ? kind : r.kind })) });
-  const show = (to: "outside" | "inside") => { setInside(to === "inside"); setView(VIEWS[to]); };
+  const show = (to: Seen) => { setSeen(to); setView(VIEWS[to]); };
   /** Moves an upper floor over the one below, by half a foot */
   const nudge = (x: number, y: number) => changeFloor({ at: [floors[floor].at[0] + x / 2, floors[floor].at[1] + y / 2] });
   const pickFloor = (name: string, legend: string) => several && <Choice legend={legend} name={name} value={String(floor)} onChange={(f) => setFloor(Number(f))} options={floors.map((_, i) => ({ value: String(i), label: FLOORS[i] }))} />;
@@ -288,12 +293,12 @@ const FloorPlan = () => {
             <div className="-mx-2 mt-3 sm:mx-0">
               <PlanHouse
                 model={model} look={look} view={view} onView={setView} onCanvas={(c) => { canvas.current = c; }}
-                label={inside ? `Inside of the ${FLOORS[floor].toLowerCase()}: ${now.rooms.length} rooms` : `Outside of the house from your plan, in the ${DESIGNS[design].label} design: ${showLength(across)} by ${showLength(down)}, ${floors.length} floor${several ? "s" : ""}`}
+                label={inside ? `Inside of the ${FLOORS[floor].toLowerCase()}: ${now.rooms.length} rooms` : `${whole ? "The whole stand from above, with" : "Outside of"} the house from your plan, in the ${DESIGNS[design].label} design: ${showLength(across)} by ${showLength(down)}, ${floors.length} floor${several ? "s" : ""}`}
               />
             </div>
             <div className="mt-3"><DesignPicker value={design} onChange={(next) => { setStyle({ ...style, ...choicesOf(next) }); if (inside) show("outside"); }} /></div>
             <div className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              <Choice legend="Look at" name="plan-look" value={inside ? "inside" : "outside"} onChange={show} options={[{ value: "outside", label: "Outside" }, { value: "inside", label: "Inside, roof off" }]} />
+              <Choice legend="Look at" name="plan-look" value={seen} onChange={show} options={seenOptions(!!plot)} />
               <Choice legend="Light" name="plan-light" value={evening ? "evening" : "day"} onChange={(v) => setEvening(v === "evening")} options={[{ value: "day", label: "Day" }, { value: "evening", label: "Evening" }]} />
               {inside && several && <div className="sm:col-span-2">{pickFloor("plan-inside-floor", "Which floor to look into")}</div>}
               <RangeField id="plan-turn" label="Turn, or drag the house" value={view.angle} min={0} max={360} step={5} display={`${view.angle}°`} onChange={(angle) => setView({ ...view, angle })} />

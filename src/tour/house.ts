@@ -317,9 +317,12 @@ export const foliage = (puffs: THREE.Vector4[], each: number, leaf: number, seed
   crown.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   crown.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
   const green = new THREE.MeshLambertMaterial({ color: "#93b066", alphaMap: leaves(), alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true });
-  // Light both sides of a leaf the same way; otherwise half of them turn black
+  // Light both sides of a leaf the same way; otherwise half of them turn black.
+  // From far away a leaf blurs into the gaps around it: count it fuller there, or the tree goes bare.
   green.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <normal_fragment_begin>", "vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;")
+      .replace("#include <alphatest_fragment>", "vec2 dotX = dFdx( vAlphaMapUv * 128.0 ), dotY = dFdy( vAlphaMapUv * 128.0 );\ndiffuseColor.a *= 1.0 + 0.3 * max( 0.0, 0.5 * log2( max( dot( dotX, dotX ), dot( dotY, dotY ) ) ) );\n#include <alphatest_fragment>");
   };
   const mesh = solid(crown, green);
   mesh.receiveShadow = false;

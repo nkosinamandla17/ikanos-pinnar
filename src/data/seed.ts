@@ -33,8 +33,19 @@ const sampleTrades = (day: string): Trade[] => {
       name: "Sample Brickwork", trade: "builder", town: "Gweru", since: year - 1, email: "brickwork@example.com",
       about: "I am a builder in Gweru, and I am just starting out. I learned bricklaying at college and now take on walls, paving and small repairs.",
       skills: ["Brickwork", "Plastering", "Boundary walls", "Paving"], training: [`Bricklaying course, ${year - 1}`],
-      jobs: [{ id: "w1", title: "Training wall with a window opening", place: "Gweru", year: year - 1, who: "training", about: "Built in three days with two other students.", photos: ["sample-3", "sample-2"] }],
+      jobs: [{ id: "w1", title: "Training wall with a window opening", place: "Gweru", year: year - 1, who: "training", about: "Built in three days with two other students.", photos: ["sample-2", "sample-blocks"] }],
       agreed: { percent: 5, on: addDays(day, -14) },
+    })),
+    shown(trade("sample-contractors", 30, {
+      name: "Sample Contractors", trade: "contractor", town: "Harare", travel: "Ruwa, Marondera", since: year - 7, email: "contractors@example.com",
+      about: "We are a team of six in Harare. We build houses from the first trench to the gutters. Many of our customers live abroad, so we send them photos every Friday.",
+      skills: ["Whole houses", "Extra rooms", "Roofs", "Renovations"],
+      jobs: [
+        { id: "w1", title: "Brick house with a metal roof", place: "Ruwa", year: year - 1, who: "customer", about: "We did everything from the foundation to the gutters. It took eleven months.", photos: ["sample-house"] },
+        { id: "w2", title: "Walls and upper floor of a large house", place: "Marondera", year: year - 2, who: "customer", about: "We built the walls, the columns and the upper floor. Another team did the plaster and the windows.", photos: ["sample-storeys"] },
+      ],
+      people: [{ name: "Martha Sample", phone: "+263 00 000 0004" }, { name: "John Sample", phone: "+263 00 000 0005" }],
+      agreed: { percent: 5, on: addDays(day, -26) }, checks: checked(24, "identity", "references"),
     })),
     trade("sample-plumbing", 6, {
       name: "Sample Plumbing", trade: "plumber", town: "Bulawayo", since: year - 3, email: "plumbing@example.com",
@@ -167,6 +178,7 @@ export const samplePortfolio = (day = today()): Portfolio => {
       { id: "sample-builder", name: "Sample Builders", category: "builder", percent: 5, since: addDays(day, -120), active: true },
       { id: "sample-tiles", name: "Sample Roofing Supplies", category: "supplier", percent: 3, since: addDays(day, -90), active: true },
       { id: "sample-electrical", name: "Sample Electrical", category: "builder", percent: 5, since: addDays(day, -35), active: true },
+      { id: "sample-contractors", name: "Sample Contractors", category: "builder", percent: 5, since: addDays(day, -26), active: true },
     ],
     jobs: [
       { id: "j1", providerId: "sample-builder", name: "Tafadzwa Gora", email: "tafadzwa@example.com", phone: "+27 00 000 0000", place: "Ruwa", need: "A boundary wall around an 800 m² stand, with a sliding gate.", created: addDays(day, -1), status: "new", price: null },

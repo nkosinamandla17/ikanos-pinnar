@@ -1,4 +1,4 @@
-import { guessKinds, inFeet, middleOf, moved, roomsOf, shapeOf, type FloorPlan } from "@/lib/floor-plan";
+import { guessKinds, inFeet, middleOf, moved, movedPlot, roomsOf, shapeOf, type FloorPlan, type HousePlan } from "@/lib/floor-plan";
 
 /** Every floor in feet around the middle of the house, with its rooms and size */
 export const builtFloors = (floors: FloorPlan[]) => {
@@ -14,6 +14,12 @@ export const builtFloors = (floors: FloorPlan[]) => {
     const rooms = found.rooms.map((r, i) => ({ ...r, kind: spots.find((s) => s.room === r.id)?.kind ?? guesses[i] }));
     return { walls, rooms, shape, area: shape.inside, toPicture: (x: number, y: number) => ({ x: (x + cx - at[0]) / feet, y: (y + cy - at[1]) / feet }) };
   });
+};
+/** The stand around the middle of the house, where its built floors are */
+export const builtPlot = ({ floors, plot }: HousePlan) => {
+  if (!plot) return undefined;
+  const [x, y] = middleOf(floors.flatMap(inFeet));
+  return movedPlot(plot, [-x, -y]);
 };
 export type BuiltFloor = ReturnType<typeof builtFloors>[number];
 
